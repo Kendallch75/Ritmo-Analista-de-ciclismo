@@ -9,7 +9,7 @@ from .performance import (POWER_ZONES, decoupling, maximum, regular_runs,
                           weight_mean, window_stats, zones)
 from .physics import Parameters, estimate, sensitivity
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def summary(t, distance, speed, hr, valid, paused, moving, series,

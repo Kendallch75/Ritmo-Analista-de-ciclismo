@@ -22,6 +22,8 @@ solo en loopback en el modo de inicio local.
 | `activities/compare/`, `segments/compare/` | Comparar dos elementos mediante dos parámetros `id` |
 | `activities/compare-periods/` | Compara volumen y mejores esfuerzos de dos intervalos con `a_start`, `a_end`, `b_start` y `b_end` |
 | `segments/` | Listado paginado de segmentos actuales con filtro `type` |
+| `activities/{id}/climbs/` | Subidas de una actividad y sus métricas, con opción `version` |
+| `climbs/`, `climbs/compare/` | Listado con filtro `category` y comparación por dos parámetros `id` |
 | `performance/ftp/`, `performance/power-curve/` | FTP, historial y curvas con filtros `start` y `end` |
 | `performance/critical-power/` | POST con `efforts` y campos `duration_s` y `watts` |
 | `training/dashboard/`, `training/load/`, `training/fitness/`, `training/fatigue/`, `training/form/` | Carga y resumen, con selección de `method` |
@@ -31,6 +33,12 @@ solo en loopback en el modo de inicio local.
 | `training/simulation/` | POST con fechas, duración del pronóstico, escenarios y sesiones planificadas |
 | `calibration/` | GET historial y POST de calibración con grupos de actividades separados |
 | `settings/` | GET y PATCH de preferencias |
+
+En el recálculo, `physical.context` acepta `solo`, `group`, `drafting` y
+`aero`. Envía `physical.drafting_reduction` como fracción entre 0 y 0,95
+para `group` o `drafting`. Por ejemplo, `0.25` aplica una reducción del
+25 % al término aerodinámico estimado de esa actividad. La versión
+anterior y las lecturas de potencia medida se conservan.
 
 Los resultados numéricos ausentes se devuelven como `null`. Las vistas de
 series reducen puntos únicamente al serializar para el navegador. La API

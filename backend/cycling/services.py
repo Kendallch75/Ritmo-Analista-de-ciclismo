@@ -123,15 +123,13 @@ def process_job(job: ProcessingJob) -> None:
                    else athlete_snapshot(local_day(started)))
         config_id = job.options.get("configuration_id", activity.configuration_id)
         configuration = BicycleConfiguration.objects.get(pk=config_id)
-        if historic and "configuration_id" not in job.options:
-            physical = dict(historic["physical"])
-            physical.update(body_kg=athlete["body_kg"], efficiency=athlete["efficiency"])
-        else:
-            physical = {
-                "body_kg": athlete["body_kg"], "efficiency": athlete["efficiency"],
-                "equipment_kg": configuration.bicycle_kg + configuration.extra_kg,
+        physical = dict(historic["physical"]) if historic else {}
+        physical.update(body_kg=athlete["body_kg"], efficiency=athlete["efficiency"])
+        if not historic or "configuration_id" in job.options:
+            physical.update(
+                equipment_kg=configuration.bicycle_kg + configuration.extra_kg,
                 **{key: getattr(configuration, key) for key in ("cda", "crr", "drivetrain", "inertia_kg")},
-            }
+            )
         p = Parameters(**{**physical, **job.options.get("physical", {})})
         geometry = Geometry(**{**(historic["geometry"] if historic else app_options()["geometry"]),
                                **job.options.get("geometry", {})})

@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from cycling.models import Activity, AnalysisVersion
 from cycling.services import claim_job, ensure_defaults, process_job
+from conftest import sample_fit
 
 
 pytestmark = pytest.mark.django_db
@@ -64,6 +65,44 @@ def test_full_fit_flow_history_and_duplicates(client, storage, fit_bytes):
     assert client.get(f"/api/activities/{activity}/metrics/").json()["snapshot"]["athlete"]["body_kg"] == 75
 
 
+@pytest.mark.parametrize("measured", [False, True])
+def test_reanalyze_peloton_preserves_original_and_measured_power(client, storage, measured):
+    ensure_defaults()
+    activity = import_data(client, sample_fit(power=measured))["activity_id"]
+    first = finish_job()
+    assert first.state == "completed", first.error
+    base = f"/api/activities/{activity}"
+    initial = client.get(f"{base}/metrics/").json()
+    response = client.post(f"{base}/reanalyze/", {"physical": {"context": "group", "drafting_reduction": .96}},
+                           content_type="application/json")
+    assert response.status_code == 400
+    response = client.post(f"{base}/reanalyze/", {"physical": {"context": "group", "drafting_reduction": .25}},
+                           content_type="application/json")
+    assert response.status_code == 202
+    job = finish_job()
+    assert job.state == "completed", job.error
+    latest = client.get(f"{base}/metrics/").json()
+    assert latest["snapshot"]["physical"]["context"] == "group"
+    assert latest["snapshot"]["physical"]["drafting_reduction"] == .25
+    assert latest["snapshot"]["physical"]["cda"] == initial["snapshot"]["physical"]["cda"]
+    assert latest["metrics"]["distance_m"] == initial["metrics"]["distance_m"]
+    assert client.get(f"{base}/metrics/?version={initial['id']}").json() == initial
+    old_aero = client.get(f"{base}/records/?version={initial['id']}").json()["temporal"]["aero"]
+    new_aero = client.get(f"{base}/records/").json()["temporal"]["aero"]
+    assert max(filter(None, new_aero)) == pytest.approx(max(filter(None, old_aero)) * .75)
+    if measured:
+        assert latest["metrics"]["power_mean_w"] == initial["metrics"]["power_mean_w"] == 200
+    else:
+        assert latest["metrics"]["power_mean_w"] < initial["metrics"]["power_mean_w"]
+        assert latest["metrics"]["uncertainty"]["sensitivity_kj"]["rebufo"] > 0
+    response = client.post(f"{base}/reanalyze/", {"configuration_id": 1}, content_type="application/json")
+    assert response.status_code == 202
+    assert finish_job().state == "completed"
+    saved = client.get(f"{base}/metrics/").json()
+    assert saved["snapshot"]["physical"]["context"] == "group"
+    assert saved["snapshot"]["physical"]["drafting_reduction"] == .25
+
+
 def test_failed_fit_preserved_and_can_retry(client, storage):
     ensure_defaults()
     payload = b"malformed-fitness-file"
@@ -73,6 +112,26 @@ def test_failed_fit_preserved_and_can_retry(client, storage):
     assert job.error.startswith("El archivo FIT")
     assert AnalysisVersion.objects.count() == 0
     assert import_data(client, payload)["activity_id"] == entry["activity_id"]
+
+
+def test_climbs_reuse_existing_segments_and_compare(client, storage):
+    ensure_defaults()
+    first = import_data(client, sample_fit(length=320))["activity_id"]
+    assert finish_job().state == "completed"
+    second = import_data(client, sample_fit(length=400))["activity_id"]
+    assert finish_job().state == "completed"
+    before = client.get(f"/api/activities/{first}/metrics/").json()
+    a = client.get(f"/api/activities/{first}/climbs/").json()[0]
+    b = client.get(f"/api/activities/{second}/climbs/").json()[0]
+    assert a["category"] == "minor"
+    assert a["length_m"] >= 500 and a["grade_pct"] >= 3
+    assert a["kcal"] == pytest.approx(before["metrics"]["kcal"])
+    assert client.get("/api/climbs/").json()["count"] == 2
+    assert a["id"] in [row["id"] for row in client.get("/api/climbs/?category=minor").json()["results"]]
+    results = client.get("/api/climbs/compare/", {"id": [a["id"], b["id"]]}).json()
+    assert [row["length_m"] for row in results] == [a["length_m"], b["length_m"]]
+    assert client.get(f"/api/activities/{first}/metrics/").json() == before
+    assert AnalysisVersion.objects.count() == 2
 
 
 def test_browser_csrf_and_training_scenarios(storage):

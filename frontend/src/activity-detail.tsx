@@ -1,17 +1,18 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Download, Flag, Mountain, RefreshCw, Settings2 } from 'lucide-react'
-import { Area, AreaChart, Brush, CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceDot,
+import { Download, Mountain, RefreshCw, Settings2 } from 'lucide-react'
+import { Area, AreaChart, Brush, CartesianGrid, Legend, Line, LineChart, ReferenceArea,
   ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { api, confidence, day, duration, fmt, kinds, numeric, scaled, send, sources,
-  type Activity, type Analysis, type Metrics, type Records, type Segment } from './api'
-import { SegmentTable } from './activity'
-import { chartColors, Heading, ZoneChart } from './dashboard'
-import { Reanalysis } from './reanalysis'
+import { api, climbLabels, confidence, day, duration, fmt, numeric, scaled, send, sources,
+  type Activity, type Analysis, type Climb, type Metrics, type Records } from './api'
+import { ClimbTable } from './climbs'
+import { Heading, ZoneChart } from './dashboard'
+import { chartAxis, chartColors, chartCursor, chartGrid, chartTooltip } from './chart-theme'
+import { Reanalysis, rideContext, rideContextLabels } from './reanalysis'
 import { Card, Empty, ErrorBox, FormField, Loading, useData } from './ui'
 
 const RouteMap = lazy(() => import('./route-map').then(module => ({ default: module.RouteMap })))
 
-const noSegments: Segment[] = []
+const noClimbs: Climb[] = []
 const summaryFields: [string, string, (input: unknown) => string][] = [
   ['distance_m', 'Distancia', v => scaled(v, 1000, 2, 'km')], ['duration_s', 'Duración', duration],
   ['moving_s', 'En movimiento', duration], ['ascent_m', 'Desnivel positivo', v => fmt(v, 0, 'm')],
@@ -42,20 +43,23 @@ function Efforts({ metrics }: { metrics: Metrics }) {
     <span>{duration(Number(seconds))}</span><strong>{fmt(watts, 0, 'W')}</strong></div>)}</div>
 }
 
-export function ActivityDetail({ id, revision, changed }: { id: number; revision: number; changed: () => void }) {
+export function ActivityDetail({ id, initialClimb, revision, changed }: {
+  id: number; initialClimb?: number; revision: number; changed: () => void
+}) {
   const item = useData<Activity>(`activities/${id}/`, revision)
   const [version, setVersion] = useState('')
   const query = version ? `version=${version}` : ''
   const loaded = item.data?.analysis_id
   const analysis = useData<Analysis>(loaded ? `activities/${id}/metrics/?${query}` : null, revision)
   const analyses = useData<Analysis[]>(loaded ? `activities/${id}/versions/` : null, revision)
-  const segments = useData<Segment[]>(loaded ? `activities/${id}/segments/?${query}` : null, revision)
+  const climbs = useData<Climb[]>(loaded ? `activities/${id}/climbs/?${query}` : null, revision)
   const laps = useData<{ number: number; data: Record<string, unknown> }[]>(loaded ? `activities/${id}/laps/?${query}` : null, revision)
   const options = useData<{ map_tiles: boolean }>('settings/', revision)
   const [bounds, setBounds] = useState<[number, number] | null>(null)
   const records = useData<Records>(loaded ? `activities/${id}/records/?limit=2600&${query}` : null, revision)
   const zoom = useData<Records>(bounds ? `activities/${id}/records/?limit=2600&start=${bounds[0]}&end=${bounds[1]}&${query}` : null, revision)
-  const [selected, select] = useState<Segment>()
+  const [selectedId, select] = useState(initialClimb)
+  const selected = climbs.data?.find(climb => climb.id === selectedId)
   const [cursor, setCursor] = useState<number | null>(null)
   const [signal, setSignal] = useState('power')
   const [reanalyze, setReanalyze] = useState(false)
@@ -108,15 +112,20 @@ export function ActivityDetail({ id, revision, changed }: { id: number; revision
     }
     return [row]
   }), [plot, earliest])
-  function choose(segment: Segment) {
-    select(segment); setCursor(segment.start_t); setStart(String(segment.start_m / 1000))
-    setStop(String(segment.end_m / 1000)); setIntervalMode('distance'); setIntervalResult(undefined)
+  function choose(climb: Climb) {
+    select(climb.id); setCursor(climb.start_t); setStart(String(climb.start_m / 1000))
+    setStop(String(climb.end_m / 1000)); setIntervalMode('distance'); setIntervalResult(undefined)
   }
   const activity = item.data, metrics = analysis.data?.metrics
-  const lines: [string, string, string][] = signal === 'physics' ? [['gravity', 'Gravedad', '#287b66'],
-    ['rolling', 'Rodadura', '#7768ac'], ['aero', 'Aerodinámica', '#d6704f'], ['acceleration', 'Aceleración', '#4183aa']] :
-    signal === 'power' ? [['power', 'Potencia utilizada (W)', chartColors[0]], ['measured', 'Medida (W)', '#297bb0'],
-      ['estimated', 'Modelo (W)', chartColors[1]]] :
+  const context = rideContext(analysis.data?.snapshot.physical.context)
+  const drafting = context === 'group' || context === 'drafting'
+  const reduction = numeric(analysis.data?.snapshot.physical.drafting_reduction) ?? 0
+  const reanalysisBaseline = analyses.data?.find(entry => entry.id === activity?.analysis_id) ??
+    (analysis.data?.id === activity?.analysis_id ? analysis.data : undefined)
+  const lines: [string, string, string][] = signal === 'physics' ? [['gravity', 'Gravedad', chartColors[0]],
+    ['rolling', 'Rodadura', chartColors[2]], ['aero', 'Aerodinámica', chartColors[1]], ['acceleration', 'Aceleración', chartColors[3]]] :
+    signal === 'power' ? [['power', 'Potencia utilizada (W)', chartColors[0]], ['measured', 'Medida (W)', chartColors[1]],
+      ['estimated', 'Modelo (W)', chartColors[3]]] :
       [[signal, { speed: 'Velocidad (km/h)', heart_rate: 'Frecuencia (lpm)', cadence: 'Cadencia (rpm)',
         cumulative_kcal: 'Gasto estimado (kcal)' }[signal] ?? signal, chartColors[0]]]
   const available = lines.some(([key]) => temporal.some(row => row[key] != null))
@@ -126,37 +135,57 @@ export function ActivityDetail({ id, revision, changed }: { id: number; revision
     <Heading title={activity.title} intro={activity.started_at ? day(activity.started_at, { day: 'numeric', month: 'long', year: 'numeric' }) : activity.filename}
       action={<div className="inline-controls"><a className="button secondary" href={`/api/activities/${id}/file/`}><Download size={17}/> FIT</a>
         <button className="button secondary" onClick={() => setReanalyze(true)}><Settings2 size={17}/> Recalcular</button></div>}/>
-    <ErrorBox message={activity.job?.error || error || analysis.error || records.error || segments.error}/>
+    <ErrorBox message={activity.job?.error || error || analysis.error || records.error || climbs.error}/>
     {activity.job && (activity.job.state === 'pending' || activity.job.state === 'running') &&
       <div className="processing"><RefreshCw size={17}/> Análisis en curso · {activity.job.progress}%</div>}
     {metrics && <>
       <Card title="Resumen" description={`Potencia ${sources[String(metrics.power_source)]?.toLowerCase() ?? 'sin datos'} · Cobertura ${fmt(Number(metrics.power_coverage) * 100, 0, '%')}`}
         action={<select aria-label="Versión de análisis" value={version} onChange={e => { setVersion(e.target.value); setBounds(null); select(undefined) }}>
           <option value="">Última versión</option>{analyses.data?.map(row => <option key={row.id} value={row.id}>#{row.id} · {day(row.created_at)}</option>)}
-        </select>}><Summary metrics={metrics}/></Card>
+        </select>}>
+        {context !== 'solo' && <p className="footnote">{rideContextLabels[context]}
+          {drafting && ` · Reducción aerodinámica media ${fmt(reduction * 100, 1, '%')}`}</p>}
+        <Summary metrics={metrics}/></Card>
       <div className="route-layout">
-        <Card title="Recorrido"><Suspense fallback={<Loading/>}><RouteMap points={points} segments={segments.data ?? noSegments} selected={selected} cursor={cursor}
+        <Card title="Recorrido"><Suspense fallback={<Loading/>}><RouteMap points={points} climbs={climbs.data ?? noClimbs} selected={selected} cursor={cursor}
           tile={options.data?.map_tiles ?? false} choose={choose}/></Suspense></Card>
         <Card title="Perfil de elevación" action={<span className="tag">Distancia · km</span>}>
           {spatial.length ? <ResponsiveContainer width="100%" height={289}><AreaChart data={spatial}
             onMouseMove={event => { const point = spatial[Number(event.activeTooltipIndex)]; if (point) setCursor(point.t) }}
             onMouseLeave={() => setCursor(null)}
             onClick={event => { const point = spatial[Number(event.activeTooltipIndex)]
-              const row = segments.data?.find(segment => point && segment.start_t <= point.t && segment.end_t >= point.t)
+              const row = climbs.data?.find(climb => point && climb.start_t <= point.t && climb.end_t >= point.t)
               if (row) choose(row)
             }}>
-            <CartesianGrid stroke="#e6eeea" vertical={false}/><XAxis dataKey="at" type="number" domain={['dataMin', 'dataMax']}/>
-            <YAxis yAxisId="alt" domain={['auto', 'auto']}/><YAxis yAxisId="grade" orientation="right" width={42}/>
-            <Tooltip labelFormatter={at => fmt(Number(at), 2, 'km')} formatter={(value, key) => [fmt(value, 1, key === 'Pendiente' ? '%' : 'm'), key]}/>
-            <Area yAxisId="alt" dataKey="elevation" name="Altitud" stroke={chartColors[0]} fill="#b7dbc9" fillOpacity={.55} isAnimationActive={false}/>
+            <CartesianGrid stroke={chartGrid} vertical={false}/><XAxis tick={chartAxis} dataKey="at" type="number" domain={['dataMin', 'dataMax']}/>
+            <YAxis tick={chartAxis} yAxisId="alt" domain={['auto', 'auto']}/><YAxis tick={chartAxis} yAxisId="grade" orientation="right" width={42}/>
+            <Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={at => fmt(Number(at), 2, 'km')} formatter={(value, key) => [fmt(value, 1, key === 'Pendiente' ? '%' : 'm'), key]}/>
+            <Area yAxisId="alt" dataKey="elevation" name="Altitud" stroke={chartColors[0]} fill={chartColors[0]} fillOpacity={.18} isAnimationActive={false}/>
             <Area yAxisId="grade" dataKey="grade" name="Pendiente" stroke={chartColors[1]} fill="transparent" isAnimationActive={false}/>
-            {selected && <ReferenceArea yAxisId="alt" x1={selected.start_m / 1000} x2={selected.end_m / 1000} fill="#ef7954" fillOpacity={.18}/>}
-            {selected?.changes.map(change => <ReferenceDot key={String(change.distance_m)} yAxisId="grade"
-              x={Number(change.distance_m) / 1000} y={Number(change.after_pct)} r={4} fill="#d96547" stroke="white"/>)}
-            <Legend/><Brush dataKey="at" height={23} stroke="#438775" travellerWidth={9} tickFormatter={v => fmt(Number(v), 1)}/>
+            {climbs.data?.map(climb => <ReferenceArea key={climb.id} yAxisId="alt"
+              x1={climb.start_m / 1000} x2={climb.end_m / 1000}
+              fill={climb.id === selected?.id ? chartColors[0] : chartColors[1]}
+              fillOpacity={climb.id === selected?.id ? .25 : .12} pointerEvents="none"/>)}
+            <Legend/><Brush dataKey="at" height={23} stroke={chartColors[1]} fill="var(--canvas)" travellerWidth={9} tickFormatter={v => fmt(Number(v), 1)}/>
           </AreaChart></ResponsiveContainer> : <Empty icon={<Mountain size={21}/>}>No hay elevación utilizable.</Empty>}
         </Card>
       </div>
+      <Card title="Subidas de la actividad" className="activity-climbs"
+        description={climbs.data?.length ? 'Selecciona una subida para resaltarla en el mapa y el perfil.' : undefined}>
+        {climbs.data?.length ? <ClimbTable rows={climbs.data} selected={selected?.id} choose={choose}/> : climbs.loading ? <Loading/> :
+          <Empty icon={<Mountain size={22}/>}>No se detectaron subidas de al menos 500 m y 3 % de pendiente media.</Empty>}
+        {selected && <div className="climb-details">
+          <h3>Subida {selected.number} <span className={`tag climb-category cat-${selected.category}`}>{climbLabels[selected.category]}</span></h3>
+          <div className="stats-grid">
+            <div><span>Inicio y fin</span><strong>{scaled(selected.start_m, 1000, 2, 'km')} · {scaled(selected.end_m, 1000, 2, 'km')}</strong></div>
+            <div><span>Altitud inicial y final</span><strong>{fmt(selected.alt_start_m, 0, 'm')} · {fmt(selected.alt_end_m, 0, 'm')}</strong></div>
+            <div><span>Pendiente máxima</span><strong>{fmt(selected.max_grade_pct, 1, '%')}</strong></div>
+            <div><span>Potencia media</span><strong>{fmt(selected.power_mean_w, 0, 'W')}</strong></div>
+            <div><span>VAM</span><strong>{fmt(selected.vam_mh, 0, 'm/h')}</strong></div>
+            <div><span>Gasto estimado</span><strong>{fmt(selected.kcal, 0, 'kcal')}</strong></div>
+          </div>
+        </div>}
+      </Card>
       <Card title="Series temporales" description="Acerca un tramo con el selector inferior. El marcador se refleja en el mapa."
         action={<select aria-label="Señal" value={signal} onChange={e => setSignal(e.target.value)}>
           <option value="power">Potencia</option><option value="physics">Componentes físicas</option>
@@ -165,12 +194,12 @@ export function ActivityDetail({ id, revision, changed }: { id: number; revision
         {available ? <ResponsiveContainer width="100%" height={278}><LineChart data={temporal}
           onMouseMove={event => { const value = temporal[Number(event.activeTooltipIndex)]; if (value) setCursor(value.t) }}
           onMouseLeave={() => setCursor(null)}>
-          <CartesianGrid vertical={false} stroke="#e7eeea"/><XAxis dataKey="at" type="number" domain={['dataMin', 'dataMax']} tickFormatter={value => duration(Number(value))}/>
-          <YAxis/><Tooltip labelFormatter={value => duration(Number(value))}/><Legend/>
+          <CartesianGrid vertical={false} stroke={chartGrid}/><XAxis tick={chartAxis} dataKey="at" type="number" domain={['dataMin', 'dataMax']} tickFormatter={value => duration(Number(value))}/>
+          <YAxis tick={chartAxis}/><Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={value => duration(Number(value))}/><Legend/>
           {lines.map(([key, label, color]) => <Line key={key} dataKey={key} name={label} stroke={color} dot={false}
             strokeWidth={2} isAnimationActive={false}/>)}
-          {selected && <ReferenceArea x1={selected.start_t - earliest} x2={selected.end_t - earliest} fill="#ef7954" fillOpacity={.16}/>}
-          {!bounds && <Brush dataKey="at" height={25} stroke="#438775" travellerWidth={9} tickFormatter={v => duration(Number(v))}
+          {selected && <ReferenceArea x1={selected.start_t - earliest} x2={selected.end_t - earliest} fill={chartColors[1]} fillOpacity={.16}/>}
+          {!bounds && <Brush dataKey="at" height={25} stroke={chartColors[1]} fill="var(--canvas)" travellerWidth={9} tickFormatter={v => duration(Number(v))}
             onDragEnd={e => { if (e.startIndex !== undefined && e.endIndex !== undefined && e.startIndex < e.endIndex &&
               (e.startIndex > 0 || e.endIndex < temporal.length - 1)) setBounds([Number(temporal[e.startIndex].t), Number(temporal[e.endIndex].t)])
             }}/>}
@@ -180,21 +209,6 @@ export function ActivityDetail({ id, revision, changed }: { id: number; revision
           <button className="button secondary" disabled={bounds[1] >= finalTime} onClick={() => shiftBounds(1)}>Tramo siguiente</button>
           <button className="button secondary" onClick={() => setBounds(null)}>Restablecer vista completa</button>
         </div>}
-      </Card>
-      <Card title="Segmentos del recorrido" className="activity-segments">
-        {segments.data?.length ? <SegmentTable rows={segments.data} selected={selected?.id} choose={choose}/> : <Empty>Sin segmentos geométricos.</Empty>}
-        {selected && <details open><summary>Detalle · {kinds[selected.type]} {selected.number}</summary>
-          <Summary metrics={selected} compact/><Efforts metrics={selected}/>
-          <div className="compact-values">
-            <div><span>Inicio y final en la ruta</span><b>{scaled(selected.start_m, 1000, 2, 'km')} · {scaled(selected.end_m, 1000, 2, 'km')}</b></div>
-            <div><span>Hora de inicio y final</span><b>{day(new Date(selected.start_t * 1000).toISOString(), { timeStyle: 'medium' })}
-              {' · '}{day(new Date(selected.end_t * 1000).toISOString(), { timeStyle: 'medium' })}</b></div>
-            <div><span>Altitud inicial y final</span><b>{fmt(selected.alt_start_m, 0, 'm')} · {fmt(selected.alt_end_m, 0, 'm')}</b></div>
-            <div><span>Altitud mínima y máxima</span><b>{fmt(selected.alt_min_m, 0, 'm')} · {fmt(selected.alt_max_m, 0, 'm')}</b></div>
-            <div><span>Desnivel neto y pendiente extrema</span><b>{fmt(selected.net_m, 0, 'm')} · {fmt(selected.max_grade_pct, 1, '%')}</b></div>
-            {selected.changes.map(change => <div key={String(change.distance_m)}><Flag size={16}/><span>{scaled(change.distance_m, 1000, 2, 'km')}</span>
-              <b>{fmt(change.before_pct, 1, '%')} a {fmt(change.after_pct, 1, '%')}</b></div>)}</div>
-        </details>}
       </Card>
       <div className="dash-lower">
         <Card title="Estadísticas de un intervalo">
@@ -252,7 +266,7 @@ export function ActivityDetail({ id, revision, changed }: { id: number; revision
           <td>{scaled(lap.data.total_distance, 1000, 1, 'km')}</td><td>{fmt(lap.data.avg_power, 0, 'W')}</td></tr>)}
       </tbody></table></div></Card>}
     </>}
-    {reanalyze && <Reanalysis activity={activity} baseline={analysis.data} close={() => setReanalyze(false)} changed={() => {
+    {reanalyze && <Reanalysis activity={activity} baseline={reanalysisBaseline} close={() => setReanalyze(false)} changed={() => {
       setVersion(''); setBounds(null); select(undefined); changed()
     }}/>}
   </>

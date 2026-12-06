@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Bike, CalendarDays, ChevronLeft, ChevronRight, ClipboardPlus, HeartPulse, Plus, Trash2 } from 'lucide-react'
-import { api, day, duration, fmt, kinds, methods, scaled, send, todayIso,
-  type Activity, type DashboardData, type Dict, type LoadPoint, type Metrics, type Segment } from './api'
+import { api, day, duration, fmt, climbLabels, methods, scaled, send, todayIso,
+  type Activity, type DashboardData, type Dict, type LoadPoint, type Metrics, type Climb } from './api'
 import { Heading } from './dashboard'
 import { Card, Dialog, Empty, ErrorBox, FormField, Loading, useAll, useData } from './ui'
 export { Simulator } from './simulator'
@@ -46,7 +46,7 @@ export function Training({ revision, changed }: { revision: number; changed: () 
             <button className="button primary">Guardar registro</button></div>
         </form>
       </Card>
-      <Card title="Recomendación del día" action={<span className="metric-icon tone-orange"><ClipboardPlus size={18}/></span>}>
+      <Card title="Recomendación del día" action={<span className="metric-icon tone-blue"><ClipboardPlus size={18}/></span>}>
         {recommendation ? <><h3>{recommendation.title}</h3><ul className="reason-list">{recommendation.reasons.map(reason =>
           <li key={reason}>{reason}</li>)}</ul>
           <div className="compact-values"><div><span>Disponibilidad experimental</span><b>{fmt(dashboard.data?.readiness.score, 0, '/ 100')}</b></div>
@@ -189,9 +189,9 @@ export function Comparisons({ revision }: { revision: number }) {
   const [selection, setSelection] = useState<string | null>(null)
   const [dates, setDates] = useState<Record<string, string>>({})
   const activities = useAll<Activity>('activities/', revision)
-  const segments = useAll<Segment>('segments/?type=uphill', revision)
+  const climbs = useAll<Climb>('climbs/', revision)
   const options = kind === 'activities' ? activities.data?.filter(item => item.analysis_id).map(item => [item.id, item.title] as const) :
-    segments.data?.map(item => [item.id, `${item.activity_title} · ${kinds[item.type]} ${item.number}`] as const)
+    climbs.data?.map(item => [item.id, `${item.activity_title} · Subida ${item.number} (${climbLabels[item.category]})`] as const)
   const results = useData<Compared[]>(selection, revision)
   const keys = [
     ['duration_s', 'Duración (s)'], ['power_mean_w', 'Potencia media (W)'], ['power_wkg', 'Potencia relativa (W/kg)'],
@@ -208,7 +208,7 @@ export function Comparisons({ revision }: { revision: number }) {
       <form onSubmit={event => { event.preventDefault(); setSelection(kind === 'periods' ? 'activities/compare-periods/?' + new URLSearchParams(dates).toString() : kind + '/compare/?id=' + first + '&id=' + second) }}>
         <div className="form-grid">
           <FormField label="Tipo"><select value={kind} onChange={e => { setKind(e.target.value); setSelection(null); setFirst(''); setSecond('') }}>
-            <option value="activities">Actividades</option><option value="segments">Ascensos y repeticiones</option>
+            <option value="activities">Actividades</option><option value="climbs">Ascensos y repeticiones</option>
             <option value="periods">Períodos y mejores esfuerzos</option></select></FormField>
           {kind === "periods" ? Object.entries({ a_start: "Período A desde", a_end: "Período A hasta", b_start: "Período B desde", b_end: "Período B hasta" }).map(([key, label]) =>
             <FormField key={key} label={label}><input type="date" required value={dates[key] ?? ""} onChange={e => setDates(prev => ({ ...prev, [key]: e.target.value }))}/></FormField>) : <>
@@ -217,7 +217,7 @@ export function Comparisons({ revision }: { revision: number }) {
           <FormField label="Segundo elemento"><select value={second} onChange={e => setSecond(e.target.value)} required><option value="">Seleccionar</option>
             {options?.map(([id, title]) => <option key={id} value={id}>{title}</option>)}</select></FormField></>}
         </div>
-        <ErrorBox message={activities.error || segments.error}/>
+        <ErrorBox message={activities.error || climbs.error}/>
         <div className="form-actions"><button className="button primary" disabled={kind === "periods" ? Object.values(dates).filter(Boolean).length !== 4 : !first || !second || first === second}>Comparar</button></div>
       </form>
     </Card>

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from cycling import activity_api as a, profile_api as p, training_api as t
+from cycling import activity_api as a, climb_api as c, profile_api as p, training_api as t
 
 urlpatterns = [
     path("api/csrf/", a.csrf_cookie),
@@ -23,6 +23,9 @@ urlpatterns = [
     *[path(f"api/activities/<int:pk>/{name}/", a.analysis_summary, {"view": name})
       for name in ("metrics", "segments", "quality", "laps")],
     path("api/jobs/<int:pk>/", a.JobDetail.as_view()),
+    path("api/activities/<int:pk>/climbs/", c.activity_climbs),
+    path("api/climbs/", c.climb_list),
+    path("api/climbs/compare/", c.climb_compare),
     path("api/segments/", a.segment_list),
     path("api/segments/compare/", t.compare, {"kind": "segments"}),
     path("api/performance/critical-power/", t.compute_cp),

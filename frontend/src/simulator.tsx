@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { day, fmt, methods, send, todayIso, type Dict, type LoadPoint } from './api'
 import { Heading } from './dashboard'
+import { chartAxis, chartColors, chartCursor, chartGrid, chartTooltip } from './chart-theme'
 import { Card, Empty, ErrorBox, FormField } from './ui'
 
 const scenarios: Record<string, string> = { rest: 'Descanso completo', recovery: 'Recuperación activa',
   endurance: 'Resistencia', intense: 'Entrenamiento intenso', deload: 'Semana de descarga',
   race: 'Preparación para competir', custom: 'Personalizado' }
-const colors = ['#397c6b', '#df7659', '#67549c', '#2481a4', '#ad8228', '#8a556e', '#2d423e']
+const scenarioDashes = [undefined, '5 3', undefined, '3 3', '8 4', '6 3 2 3', '2 3']
 type Projection = { assumed_initial: boolean; method: string; scenarios: Record<string, LoadPoint[]> }
 
 export function Simulator() {
@@ -66,10 +67,10 @@ export function Simulator() {
       action={<div className="switches">{(['ctl', 'atl', 'tsb'] as const).map(key => <button className={field === key ? 'active' : ''}
         onClick={() => setField(key)} key={key}>{key.toUpperCase()}</button>)}</div>}>
       {plotted?.length ? <ResponsiveContainer width="100%" height={335}><LineChart data={plotted}>
-        <CartesianGrid vertical={false} stroke="#e7eeea"/><XAxis dataKey="date" tickFormatter={v => day(v)} minTickGap={25}/>
-        <YAxis/><Tooltip labelFormatter={v => day(String(v))} formatter={v => fmt(v, 1)}/><Legend/>
+        <CartesianGrid vertical={false} stroke={chartGrid}/><XAxis tick={chartAxis} dataKey="date" tickFormatter={v => day(v)} minTickGap={25}/>
+        <YAxis tick={chartAxis}/><Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={v => day(String(v))} formatter={v => fmt(v, 1)}/><Legend/>
         {Object.keys(projection?.scenarios ?? {}).map((key, index) => <Line key={key} dataKey={key} name={scenarios[key]}
-          stroke={colors[index % colors.length]} strokeWidth={2.5} dot={false} isAnimationActive={false}/>)}
+          stroke={chartColors[index]} strokeDasharray={scenarioDashes[index]} strokeWidth={2.5} dot={false} isAnimationActive={false}/>)}
       </LineChart></ResponsiveContainer> : <Empty>Selecciona los escenarios y ejecuta la simulación.</Empty>}
     </Card>
   </>

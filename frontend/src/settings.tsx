@@ -202,7 +202,7 @@ function Calibration({ revision, changed }: Props) {
   const [applied, setApplied] = useState(false)
   const [config, setConfig] = useState<number>()
   return <Card title="Calibración individual" description="Ajusta CdA y Crr con archivos de potenciómetro y una prueba independiente."
-    action={<span className="metric-icon tone-orange"><CircleGauge size={18}/></span>}>
+    action={<span className="metric-icon tone-blue"><CircleGauge size={18}/></span>}>
     {measured.length >= 2 ? <form onSubmit={async event => {
       event.preventDefault(); setBusy(true); setError(''); setApplied(false)
       const data = new FormData(event.currentTarget)

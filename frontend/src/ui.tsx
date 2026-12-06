@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { AlertCircle, Bike, ChevronLeft, ChevronRight, CircleHelp, Upload, X } from 'lucide-react'
 import { api, send, type Configuration, type Job, type Page } from './api'
 
@@ -45,13 +45,28 @@ export function ErrorBox({ message }: { message?: string }) {
   return message ? <div className="error" role="alert"><AlertCircle size={18} /> {message}</div> : null
 }
 export function Loading() { return <div className="loading" aria-live="polite">Cargando datos…</div> }
-export function Card({ title, description, children, action, className = '' }: {
+export function Card({ title, description, children, action, className = '', explanation }: {
   title?: string; description?: string; children: ReactNode; action?: ReactNode; className?: string
+  explanation?: ReactNode
 }) {
-  return <section className={`card ${className}`}>
-    {(title || action) && <header className="card-head"><div><h2>{title}</h2>
-      {description && <p>{description}</p>}</div>{action}</header>}
+  const explanationId = useId()
+  const [hovering, setHovering] = useState(false)
+  const [override, setOverride] = useState<boolean | null>(null)
+  const expanded = override ?? hovering
+  return <section className={`card ${className}`}
+    onPointerEnter={explanation ? event => { if (event.pointerType === 'mouse') setHovering(true) } : undefined}
+    onPointerLeave={explanation ? event => {
+      if (event.pointerType === 'mouse') { setHovering(false); setOverride(value => value === false ? null : value) }
+    } : undefined}>
+    {(title || action || explanation) && <header className="card-head"><div><h2>{title}</h2>
+      {description && <p>{description}</p>}</div>{explanation ? <div className="card-head-actions">
+        {action}<button className="card-explanation-toggle" type="button" aria-label={title ? `Explicación de ${title}` : 'Explicación de la tarjeta'}
+          aria-expanded={expanded} aria-controls={explanationId} onClick={() => setOverride(!expanded)}>
+          <CircleHelp size={16} aria-hidden="true"/>
+        </button>
+      </div> : action}</header>}
     {children}
+    {explanation && <div className="card-explanation" id={explanationId} hidden={!expanded}>{explanation}</div>}
   </section>
 }
 export function FormField({ label, children }: { label: string; children: ReactNode }) {

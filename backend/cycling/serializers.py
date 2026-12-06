@@ -2,6 +2,7 @@ import math
 
 from rest_framework import serializers
 
+from engine.physics import MAX_DRAFTING_REDUCTION
 from engine.training import METHODS, QUALITY_SESSIONS
 
 from .models import (Activity, AnalysisVersion, Athlete, AthleteMetricsHistory, Bicycle,
@@ -96,6 +97,7 @@ class PhysicsSerializer(serializers.Serializer):
     pressure_pa = numeric(30_000, 115_000, required=False, allow_null=True)
     gravity = numeric(9.7, 9.9, required=False)
     context = serializers.ChoiceField(["solo", "group", "drafting", "aero"], required=False)
+    drafting_reduction = numeric(0, MAX_DRAFTING_REDUCTION, required=False)
     energy_model = serializers.ChoiceField(["gross", "incremental"], required=False)
     resting_w = numeric(20, 250, required=False)
     coasting_w = numeric(0, 150, required=False)

@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { Activity, Bike, CalendarDays, ChevronRight, CircleGauge, FlaskConical, GitCompareArrows,
   LayoutDashboard, Map, Menu, Mountain, Settings, SlidersHorizontal, Target, Upload, X } from 'lucide-react'
 import { ImportDialog } from './ui'
-import { ActivityDetail, ActivityList, Segments } from './activity'
+import { ActivityDetail, ActivityList } from './activity'
+import { Climbs } from './climbs'
 import { Dashboard, Performance } from './dashboard'
 import { Calendar, Comparisons, Simulator, Training } from './training'
 import { Bicycles, Profile } from './settings'
@@ -11,7 +12,7 @@ import './style.css'
 
 const primary = [
   ['inicio', 'Inicio', LayoutDashboard], ['actividades', 'Actividades', Activity],
-  ['rutas', 'Análisis de rutas', Map], ['segmentos', 'Segmentos', Mountain],
+  ['rutas', 'Análisis de rutas', Map], ['subidas', 'Subidas', Mountain],
   ['rendimiento', 'Rendimiento', CircleGauge], ['estado', 'Estado de forma', Target],
   ['entrenamiento', 'Entrenamiento', SlidersHorizontal], ['calendario', 'Calendario', CalendarDays],
   ['simulador', 'Simulador', FlaskConical], ['comparaciones', 'Comparaciones', GitCompareArrows],
@@ -28,7 +29,8 @@ function App() {
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
-  const [section, record] = route.split('/')
+  const [prefix, record, climbId] = route.split('/')
+  const section = prefix === 'segmentos' ? 'subidas' : prefix
   const selected = [...primary, ...configuration].find(item => item[0] === section)
   const changed = useCallback(() => setRevision(value => value + 1), [])
   const navLink = ([key, label, Icon]: typeof primary[number] | typeof configuration[number]) =>
@@ -38,9 +40,9 @@ function App() {
   let content
   switch (section) {
     case 'actividades': case 'rutas':
-      content = record ? <ActivityDetail key={record} id={Number(record)} revision={revision} changed={changed} /> :
+      content = record ? <ActivityDetail key={record + '/' + (climbId ?? '')} id={Number(record)} initialClimb={climbId ? Number(climbId) : undefined} revision={revision} changed={changed} /> :
         <ActivityList key={section} routes={section === 'rutas'} revision={revision} importing={() => setImporting(true)} />; break
-    case 'segmentos': content = <Segments revision={revision} />; break
+    case 'subidas': content = <Climbs revision={revision} />; break
     case 'rendimiento': content = <Performance revision={revision} />; break
     case 'estado': content = <Dashboard revision={revision} fitness importing={() => setImporting(true)} />; break
     case 'entrenamiento': content = <Training revision={revision} changed={changed} />; break

@@ -7,8 +7,10 @@ export type Activity = {
 }
 export type Job = { id: number; activity_id: number; state: string; progress: number; error: string }
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] }
-export type Segment = Metrics & { id: number; number: number; type: string; start_t: number; end_t: number;
-  start_m: number; end_m: number; activity_id?: number; activity_title?: string; changes: Dict[] }
+export const climbLabels = { HC: 'HC', '1': 'Cat. 1', '2': 'Cat. 2', '3': 'Cat. 3', '4': 'Cat. 4', minor: 'Menor' } as const
+export type Climb = Metrics & { id: number; number: number; category: keyof typeof climbLabels;
+  start_t: number; end_t: number; start_m: number; end_m: number; activity_id?: number; activity_title?: string }
+
 export type LoadPoint = { date: string; load: number | null; ctl: number | null; atl: number | null;
   tsb: number | null; status: string; coverage: number; initialized: boolean }
 export type DashboardData = {
@@ -87,7 +89,6 @@ export function todayIso() {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
-export const kinds: Record<string, string> = { uphill: 'Subida', downhill: 'Bajada', flat: 'Llano' }
 export const sources: Record<string, string> = { measured: 'Medida', estimated: 'Estimada', mixed: 'Mixta' }
 export const methods: Record<string, string> = {
   tss_estimated: 'TSS estimado', tss_measured: 'TSS medido', trimp: 'TRIMP', srpe: 'sRPE',

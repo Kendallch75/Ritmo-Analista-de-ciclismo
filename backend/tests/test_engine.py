@@ -5,6 +5,7 @@ import pytest
 
 from engine.analysis import analyze, interval
 from engine.calibration import calibrate
+from engine.climbs import climb_category, climbs_from_segments
 from engine.fit import FitActivity, read_fit
 from engine.geography import Geometry, profile
 from engine.load_calibration import fit_load_conversion
@@ -40,6 +41,50 @@ def test_physics_components():
     assert comp(crr=.01)["rolling"] > flat["rolling"]
     assert comp(body_kg=75, h=1)["gravity"] > comp(h=1)["gravity"]
     assert air_density(np.array([0]), Parameters(pressure_pa=100000, ambient_c=25)) == pytest.approx(1.16843, rel=1e-4)
+
+
+@pytest.mark.parametrize(("score", "category"), [
+    (1500, "minor"), (8000, "minor"), (8001, "4"), (16001, "3"),
+    (32001, "2"), (64001, "1"), (80001, "HC"),
+])
+def test_climb_categories(score, category):
+    assert climb_category(score) == category
+
+
+def test_climb_groups_short_lull_and_uses_segment_energy():
+    def segment(key, start, end, bottom, top, terrain, kcal, lag=0):
+        net = top - bottom
+        return {"id": key, "start_m": start, "end_m": end, "start_t": start + lag, "end_t": end + lag,
+                "alt_start_m": bottom, "alt_end_m": top, "net_m": net, "type": terrain,
+                "max_grade_pct": 10, "grade_pct": 100 * net / (end - start),
+                "ascent_m": max(0, net), "descent_m": max(0, -net), "kcal": kcal,
+                "work_kj": kcal * .9, "moving_s": end - start}
+
+    segments = [segment(1, 0, 800, 100, 180, "uphill", 50),
+                segment(2, 800, 950, 180, 170, "downhill", 3),
+                segment(3, 950, 1800, 170, 265, "uphill", 60),
+                segment(4, 1800, 2600, 265, 325, "uphill", 40, lag=12),
+                segment(5, 2600, 4000, 325, 310, "downhill", 4, lag=12),
+                segment(6, 4000, 4400, 310, 340, "uphill", 20, lag=12)]
+    first, second = climbs_from_segments(segments)
+    assert (first["id"], first["end_m"], first["category"]) == (1, 1800, "3")
+    assert first["ascent_m"] == 175
+    assert first["net_m"] == 165
+    assert first["kcal"] == 113
+    assert (second["id"], second["length_m"], second["category"]) == (4, 800, "minor")
+    assert climbs_from_segments([segment(7, 0, 1200, 100, 120, "uphill", 30)]) == []
+
+
+def test_peloton_reduces_only_aerodynamic_resistance():
+    movement = {"v0": 8, "v1": 10, "h": .5, "dt": 2, "headwind_mps": 2}
+    solo = comp(**movement)
+    peloton = comp(context="group", drafting_reduction=.25, **movement)
+    assert peloton["aero"] == pytest.approx(solo["aero"] * .75)
+    for key in ("gravity", "rolling", "acceleration"):
+        assert peloton[key] == pytest.approx(solo[key])
+    assert solo["estimated"] - peloton["estimated"] == pytest.approx(solo["aero"] * .25 / .97)
+    assert comp(context="group", **movement) == pytest.approx(solo)
+    assert comp(context="solo", drafting_reduction=.25, **movement) == pytest.approx(solo)
 
 
 def test_interval_integration_and_missing_support(tmp_path):

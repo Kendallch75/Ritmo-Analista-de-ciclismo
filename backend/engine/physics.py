@@ -4,6 +4,9 @@ import numpy as np
 
 from .cleaning import Timeline, smooth
 
+DRAFTING_CONTEXTS = {"group", "drafting"}
+MAX_DRAFTING_REDUCTION = .95
+
 
 @dataclass(frozen=True)
 class Parameters:
@@ -23,10 +26,15 @@ class Parameters:
     resting_w: float = 80
     incremental_efficiency: float = 0.24
     coasting_w: float = 30
+    drafting_reduction: float = 0
 
     @property
     def kg(self) -> float:
         return self.body_kg + self.equipment_kg
+
+    @property
+    def effective_drafting_reduction(self) -> float:
+        return self.drafting_reduction if self.context in DRAFTING_CONTEXTS else 0.0
 
 
 def air_density(altitude_m: np.ndarray, parameters: Parameters) -> np.ndarray | float:
@@ -46,7 +54,8 @@ def components(v0, v1, rise, time, altitude, p: Parameters, *,
     relative = v + (p.headwind_mps or 0)
     grav = p.kg * p.gravity * v * sin
     roll = p.crr * p.kg * p.gravity * v * np.sqrt(1 - sin**2)
-    aero = 0.5 * rho * p.cda * relative * np.abs(relative) * v
+    effective_cda = p.cda * (1 - p.effective_drafting_reduction)
+    aero = 0.5 * rho * effective_cda * relative * np.abs(relative) * v
     accel = 0.5 * (p.kg + p.inertia_kg) * (v1**2 - v0**2) / time
     wheel = grav + roll + aero + accel
     return {"gravity": grav, "rolling": roll, "aero": aero, "acceleration": accel,
@@ -75,7 +84,7 @@ def estimate(timeline: Timeline, p: Parameters) -> tuple[dict, dict]:
         [np.isfinite(measured),
          np.isfinite(result["estimated"]) & (np.abs(result["acceleration"]) > 250),
          np.isfinite(result["estimated"]) & ((result["sin_grade"] < -0.015) |
-          (p.context in {"group", "drafting"}) | (p.headwind_mps is None) & (result["sin_grade"] < 0.035)),
+          (p.context in DRAFTING_CONTEXTS) | (p.headwind_mps is None) & (result["sin_grade"] < 0.035)),
          np.isfinite(result["estimated"]) & (result["sin_grade"] >= .035) &
          (np.abs(result["acceleration"]) < 45)],
         [4, 1, 2, 3], default=np.where(np.isfinite(result["estimated"]), 2.5, np.nan))
@@ -98,6 +107,13 @@ def sensitivity(line: Timeline, result: dict, prepared: dict, p: Parameters) -> 
         "elevación": (p, p, 1, 1, .005),
         "velocidad": (p, p, .97, 1.03, 0),
     }
+    reduction = p.effective_drafting_reduction
+    if reduction:
+        variation["rebufo"] = (
+            replace(p, drafting_reduction=max(0, reduction - .10)),
+            replace(p, drafting_reduction=min(MAX_DRAFTING_REDUCTION, reduction + .10)),
+            1, 1, 0,
+        )
     base = float(np.dot(result["power"][valid], line.dt[valid]))
     low, high = base, base
     deviations = {}

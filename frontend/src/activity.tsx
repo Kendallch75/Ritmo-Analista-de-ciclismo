@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Activity as ActivityIcon, Bike, Mountain, Search, Upload } from 'lucide-react'
-import { confidence, day, duration, fmt, kinds, scaled, sources, type Activity, type Page, type Segment } from './api'
+import { Activity as ActivityIcon, Bike, Search, Upload } from 'lucide-react'
+import { day, duration, fmt, scaled, sources, type Activity, type Page } from './api'
 import { Heading } from './dashboard'
 import { Card, Empty, ErrorBox, Loading, Pager, useData } from './ui'
 export { ActivityDetail } from './activity-detail'
@@ -40,34 +40,4 @@ export function ActivityList({ revision, routes, importing }: { revision: number
       <Pager page={page} data={state.data} choose={setPage}/>
     </Card>
   </>
-}
-
-export function Segments({ revision }: { revision: number }) {
-  const [type, setType] = useState('')
-  const [page, setPage] = useState(1)
-  const state = useData<Page<Segment>>(`segments/?page=${page}&type=${type}`, revision)
-  return <>
-    <Heading title="Segmentos" intro="Subidas, bajadas y tramos llanos detectados en tus rutas."/>
-    <ErrorBox message={state.error}/>
-    <Card title="Segmentos detectados" action={<select aria-label="Tipo de segmento" value={type}
-      onChange={e => { setType(e.target.value); setPage(1) }}><option value="">Todos los terrenos</option>
-      {Object.entries(kinds).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select>}>
-      {state.data?.results.length ? <SegmentTable rows={state.data.results}/> : state.loading ? <Loading/> :
-        <Empty icon={<Mountain size={23}/>}>No hay segmentos disponibles.</Empty>}
-      <Pager page={page} data={state.data} choose={setPage}/>
-    </Card>
-  </>
-}
-
-export function SegmentTable({ rows, selected, choose }: { rows: Segment[]; selected?: number; choose?: (row: Segment) => void }) {
-  return <div className="table-wrap"><table><thead><tr><th>Segmento</th><th>Distancia</th><th>Pendiente</th>
-    <th>Desnivel +</th><th>Tiempo</th><th>Potencia</th><th>VAM</th><th>Confianza</th></tr></thead>
-    <tbody>{rows.map(row => <tr key={row.id} className={row.id === selected ? 'row-selected' : ''}>
-      <td>{choose ? <button className={`terrain ${row.type}`} onClick={() => choose(row)}>{kinds[row.type]} {row.number}</button> :
-        <a className="table-link" href={`#actividades/${row.activity_id}`}>{kinds[row.type]} {row.number} · {row.activity_title}</a>}</td>
-      <td>{scaled(row.length_m, 1000, 2, 'km')}</td><td>{fmt(row.grade_pct, 1, '%')}</td>
-      <td>{fmt(row.ascent_m, 0, 'm')}</td><td>{duration(row.duration_s)}</td>
-      <td>{fmt(row.power_mean_w, 0, 'W')}</td><td>{fmt(row.vam_mh, 0, 'm/h')}</td>
-      <td>{confidence(row.confidence)}</td>
-    </tr>)}</tbody></table></div>
 }

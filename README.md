@@ -41,11 +41,13 @@ frecuencias de referencia quedan vacíos hasta que se registran.
 
 - **Importar FIT** admite varios archivos. Selecciona una configuración de
   bicicleta. La cola local muestra el progreso y el resultado de cada archivo.
-- La vista de actividad coordina el mapa, el perfil de elevación y la selección
-  de segmentos. Puedes analizar intervalos por distancia o tiempo, registrar el
-  RPE, descargar el FIT que originó el análisis y consultar sus versiones.
+- La vista de actividad coordina el mapa, el perfil de elevación y las subidas
+  clasificadas por dificultad. Puedes analizar intervalos por distancia o
+  tiempo, registrar el RPE, descargar el FIT y consultar sus versiones.
 - **Recalcular** permite probar otros supuestos físicos, condiciones ambientales
-  o parámetros de geometría. El cálculo crea una versión y conserva cada
+  o parámetros de geometría. Selecciona **En pelotón** en las condiciones de
+  la actividad para ajustar la resistencia aerodinámica media de esa salida.
+  El cálculo crea una versión y conserva cada
   resultado histórico. Selecciona explícitamente el historial del ciclista si
   quieres volver a aplicar los valores vigentes para la fecha del FIT.
 - Puedes elegir TSS medido, TSS estimado, TRIMP o sRPE para el seguimiento. El

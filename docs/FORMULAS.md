@@ -20,6 +20,21 @@ La interpolación de altitud, velocidad y FC en huecos breves exige extremos
 válidos con una separación máxima de 8 s. No se rellena la cadencia ni
 la potencia medida. Los intervalos pausados no aportan a la NP ni al trabajo.
 
+## Subidas visibles
+
+La vista de subidas agrupa tramos ascendentes contiguos del perfil. Puede unir
+rampas separadas por un tramo de hasta 300 m y con hasta 20 m de descenso,
+siempre dentro de la misma sección continua del recorrido. Se muestran subidas
+de al menos 500 m, 3 % de pendiente media y 1 500 puntos. La puntuación es la
+longitud en metros multiplicada por la pendiente media expresada como porcentaje.
+Se clasifica como HC, categoría 1, 2, 3 o 4 al superar 80 000, 64 000, 32 000,
+16 000 u 8 000 puntos, respectivamente. Las demás subidas elegibles se muestran
+como «Menor». Ritmo detecta esas subidas a partir de la elevación registrada.
+[Criterios de detección](https://support.garmin.com/en-US/?faq=KKRLD2Fo6MAlCXOzUZb1e9) ·
+[Umbrales de categoría](https://support.garmin.com/en-CA/?faq=zdggRttcfT4PGwTbfifMY5)
+
+Las calorías y el trabajo de una subida suman los resultados de sus segmentos.
+
 ## Potencia mecánica
 
 Sea `m` la masa total en kg, `v` la velocidad media en m/s de un intervalo,
@@ -39,10 +54,20 @@ La potencia medida válida del dispositivo tiene prioridad, incluidos los ceros.
 La fuente queda marcada como mixta cuando se necesitan ambos métodos. El
 modelo conserva el signo de las componentes. La clasificación de rueda libre
 sin potenciómetro usa balance negativo en movimiento y se marca como inferida.
-Las frenadas, el drafting y las ráfagas reducen la confianza de las estimaciones.
+Las frenadas, el rebufo y las ráfagas reducen la confianza de las estimaciones.
 No se limita artificialmente la potencia máxima. Los cálculos de densidad
 usan `1.225 (1 − 0.0000225577 h)^4.25588` en kg/m³ o la ecuación de
 gas ideal `presión_pa / (287.05 × temperatura_K)` si se documentan ambas entradas.
+
+En los modos **En pelotón** y **Rebufo frecuente**, la corrección media elegida
+para la actividad multiplica el CdA base por `1 − reducción`. Solo se ajusta
+la componente aerodinámica. La interfaz propone un 25 % para pelotón y un
+40 % para rebufo frecuente al cambiar de modo. Son supuestos iniciales
+editables que abarcan toda la actividad. La posición, las separaciones y
+el viento pueden modificar el ahorro real de cada tramo.
+
+[Blocken et al., estudio de pelotones](https://pure.tue.nl/ws/files/101844924/1_s2.0_S0167610518303751_main.pdf)
+· [Spoelstra et al., medición en campo](https://doi.org/10.1016/j.jweia.2021.104797)
 
 Referencias: Martin, Olds y U.S. Standard Atmosphere. Casos analíticos
 verificados para plano, subida, bajada, viento positivo y negativo, reposo,
@@ -65,6 +90,8 @@ modelo bruto. Véase la revisión de Ettema y Lorås.
 
 La sensibilidad varía CdA ±15 %, Crr ±25 %, viento ±2 m/s, masa corporal ±3 %,
 velocidad ±3 %, pendiente ±0,5 puntos y eficiencia bruta entre 18 y 26 %.
+Si se aplica un ajuste por rebufo, se incluye una variación adicional de
+±10 puntos porcentuales dentro del intervalo permitido de 0 a 95 %.
 Las contribuciones extremas se agregan como escenarios determinísticos y
 las desviaciones individuales ayudan a identificar qué supuesto influye
 más en el trabajo. El modelo incremental también utiliza una variación de
