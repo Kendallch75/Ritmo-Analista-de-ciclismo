@@ -1,5 +1,5 @@
 import hashlib
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -63,6 +63,72 @@ def test_full_fit_flow_history_and_duplicates(client, storage, fit_bytes):
     assert AnalysisVersion.objects.count() == 2
     assert client.get(f"/api/activities/{activity}/metrics/?version={original}").json()["snapshot"]["athlete"]["body_kg"] == 62
     assert client.get(f"/api/activities/{activity}/metrics/").json()["snapshot"]["athlete"]["body_kg"] == 75
+
+
+def test_import_raises_ftp_and_custom_zones_match_current_and_saved_ranges(client, storage):
+    ensure_defaults()
+    today = timezone.localdate()
+    midday = timezone.make_aware(datetime.combine(today, time(12)))
+    start = int((midday - datetime(1989, 12, 31, tzinfo=UTC)).total_seconds())
+    settings_url = "/api/settings/"
+    profile_url = "/api/athletes/metrics/"
+    assert client.post(profile_url, {"effective_on": today.isoformat(), "body_kg": 70, "efficiency": .23,
+                       "ftp": 185, "hr_max": 200, "hr_rest": 50, "note": "Prueba del ciclista"},
+                       content_type="application/json").status_code == 201
+    initial = {"power_zone_edges": [.5, .7, .9, 1.1, 1.3, 1.5], "hr_zone_mode": "reserve", "hr_zone_edges": [.5, .7, .9]}
+    assert client.patch(settings_url, initial, content_type="application/json").status_code == 200
+    assert client.patch(settings_url, {"power_zone_edges": [.5, .7, .7, 1.1, 1.3, 1.5]},
+                        content_type="application/json").status_code == 400
+
+    activity = import_data(client, sample_fit(power=True, length=1200, start=start))["activity_id"]
+    job = finish_job()
+    assert job.state == "completed", job.error
+    snapshot = client.get(profile_url).json()[0]
+    assert snapshot["ftp"] == 190
+    assert snapshot["note"] == "Prueba del ciclista"
+    assert snapshot["body_kg"] == 70
+    base = f"/api/activities/{activity}"
+    saved = client.get(f"{base}/metrics/").json()
+    assert saved["snapshot"]["athlete"]["ftp"] == 190
+    assert saved["metrics"]["if"] == pytest.approx(200 / 190)
+    assert saved["zone_edges"]["power"][:2] == pytest.approx([95, 133])
+    assert saved["zone_edges"]["hr"] == pytest.approx([125, 155, 185])
+    assert saved["metrics"]["power_zones_s"][3] == pytest.approx(1200)
+    assert saved["metrics"]["hr_zones_s"][1] == pytest.approx(1200)
+
+    updated = {"power_zone_edges": [.5, .7, .9, 1.05, 1.3, 1.5], "hr_zone_edges": [.5, .6]}
+    assert client.patch(settings_url, updated, content_type="application/json").status_code == 200
+    dashboard = client.get("/api/training/dashboard/").json()
+    assert dashboard["zone_edges"]["power"][3] == pytest.approx(199.5)
+    assert dashboard["zone_edges"]["hr"] == pytest.approx([125, 140])
+    assert dashboard["week"]["power_zones_s"][4] == pytest.approx(1200)
+    assert dashboard["week"]["hr_zones_s"][2] == pytest.approx(1200)
+    assert client.get(f"{base}/metrics/").json() == saved
+
+    for ride in (sample_fit(power=True, start=start + 3600, watts=300, length=1199),
+                 sample_fit(power=True, start=start + 7200, watts=195, length=1200)):
+        import_data(client, ride)
+        assert finish_job().state == "completed"
+        assert client.get(profile_url).json()[0]["ftp"] == 190
+
+    assert client.patch(settings_url, {"ftp_factor": 1}, content_type="application/json").status_code == 200
+    assert client.post(f"{base}/reanalyze/", {"refresh_athlete": True}, content_type="application/json").status_code == 202
+    assert finish_job().state == "completed"
+    assert client.get(profile_url).json()[0]["ftp"] == 190
+    assert client.get(f"{base}/metrics/").json()["zone_edges"] == dashboard["zone_edges"]
+
+
+def test_first_ftp_can_come_from_estimated_power_on_historical_fit(client, storage):
+    ensure_defaults()
+    activity = import_data(client, sample_fit(length=1200))["activity_id"]
+    job = finish_job()
+    assert job.state == "completed", job.error
+    saved = client.get(f"/api/activities/{activity}/metrics/").json()
+    history = client.get("/api/athletes/metrics/").json()[0]
+    assert history["effective_on"] == saved["snapshot"]["athlete"]["effective_on"]
+    assert history["note"] == "FTP automático · 20 min estimados"
+    assert history["ftp"] == round(saved["metrics"]["estimated_curve"]["1200"] * .95, 1)
+    assert sum(saved["metrics"]["power_zones_s"]) == pytest.approx(1200)
 
 
 @pytest.mark.parametrize("measured", [False, True])

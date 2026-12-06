@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import { AlertCircle, Bike, ChevronLeft, ChevronRight, CircleHelp, Upload, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { AlertCircle, Bike, ChevronLeft, ChevronRight, Upload, X } from 'lucide-react'
 import { api, send, type Configuration, type Job, type Page } from './api'
 
 export function useData<T>(path: string | null, revision = 0) {
@@ -45,28 +45,13 @@ export function ErrorBox({ message }: { message?: string }) {
   return message ? <div className="error" role="alert"><AlertCircle size={18} /> {message}</div> : null
 }
 export function Loading() { return <div className="loading" aria-live="polite">Cargando datos…</div> }
-export function Card({ title, description, children, action, className = '', explanation }: {
+export function Card({ title, description, children, action, className = '' }: {
   title?: string; description?: string; children: ReactNode; action?: ReactNode; className?: string
-  explanation?: ReactNode
 }) {
-  const explanationId = useId()
-  const [hovering, setHovering] = useState(false)
-  const [override, setOverride] = useState<boolean | null>(null)
-  const expanded = override ?? hovering
-  return <section className={`card ${className}`}
-    onPointerEnter={explanation ? event => { if (event.pointerType === 'mouse') setHovering(true) } : undefined}
-    onPointerLeave={explanation ? event => {
-      if (event.pointerType === 'mouse') { setHovering(false); setOverride(value => value === false ? null : value) }
-    } : undefined}>
-    {(title || action || explanation) && <header className="card-head"><div><h2>{title}</h2>
-      {description && <p>{description}</p>}</div>{explanation ? <div className="card-head-actions">
-        {action}<button className="card-explanation-toggle" type="button" aria-label={title ? `Explicación de ${title}` : 'Explicación de la tarjeta'}
-          aria-expanded={expanded} aria-controls={explanationId} onClick={() => setOverride(!expanded)}>
-          <CircleHelp size={16} aria-hidden="true"/>
-        </button>
-      </div> : action}</header>}
+  return <section className={`card ${className}`}>
+    {(title || action) && <header className="card-head"><div><h2>{title}</h2>
+      {description && <p>{description}</p>}</div>{action}</header>}
     {children}
-    {explanation && <div className="card-explanation" id={explanationId} hidden={!expanded}>{explanation}</div>}
   </section>
 }
 export function FormField({ label, children }: { label: string; children: ReactNode }) {
@@ -151,7 +136,4 @@ export function ImportDialog({ close, changed }: { close: () => void; changed: (
     <footer className="form-actions"><button className="button secondary" onClick={close}>Cerrar</button>
       <button className="button primary" disabled={busy || !files.length} onClick={upload}><Upload size={17} />{busy ? 'Procesando…' : 'Importar FIT'}</button></footer>
   </Dialog>
-}
-export function Help({ text }: { text: string }) {
-  return <span className="help" title={text} aria-label={text}><CircleHelp size={16} /></span>
 }

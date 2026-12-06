@@ -27,7 +27,7 @@ export function ActivityList({ revision, routes, importing }: { revision: number
         <th>Actividad</th><th>Fecha</th><th>Distancia</th><th>Tiempo</th><th>Desnivel</th><th>Potencia</th><th>Estado</th>
       </tr></thead><tbody>{state.data.results.map(item => <tr key={item.id}>
         <td><a className="table-link" href={`#${routes ? 'rutas' : 'actividades'}/${item.id}`}><Bike size={17}/>{item.title}</a></td>
-        <td>{day(item.started_at)}</td><td>{scaled(item.metrics?.distance_m, 1000, 1, 'km')}</td>
+        <td>{day(item.started_at)}</td><td>{scaled(item.metrics?.distance_m, 1000, 0, 'km')}</td>
         <td>{duration(item.metrics?.moving_s)}</td><td>{fmt(item.metrics?.ascent_m, 0, 'm')}</td>
         <td>{fmt(item.metrics?.power_mean_w, 0, 'W')}</td><td><span className={`tag ${item.job?.state === 'failed' ? 'warn' : ''}`}>
           {item.job?.state === 'failed' ? 'Error de análisis' : item.job?.state === 'pending' ? 'En cola' :

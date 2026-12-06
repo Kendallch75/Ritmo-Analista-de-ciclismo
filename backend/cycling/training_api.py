@@ -8,16 +8,17 @@ from rest_framework import generics, serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from engine.analysis import recorded_zone_times
 from engine.calibration import calibrate, design
 from engine.fit import read_fit
 from engine.load_calibration import fit_load_conversion
-from engine.performance import critical_power, curve_ftp_proxy
+from engine.performance import critical_power, curve_ftp_proxy, zone_boundaries
 from engine.physics import Parameters
 from engine.training import METHODS, daily_series, load_values, monotony, recommendation, recovery_score
 
 from .models import Activity, AthleteMetricsHistory, PlannedWorkout, PowerCalibration, RecoveryRecord, RouteSegment
 from .serializers import PlanSerializer, RecoverySerializer, SimulationSerializer
-from .services import app_options, athlete_snapshot, fit_path, training_table
+from .services import app_options, athlete_snapshot, fit_path, read_arrays, training_table
 
 
 def parse_day(value, fallback=None):
@@ -34,6 +35,24 @@ def method_for(request):
     if method not in METHODS:
         raise serializers.ValidationError("Selecciona un método de carga válido.")
     return method
+
+
+def weekly_zone_times(activities: list[dict], boundaries: dict) -> dict:
+    totals = {f"{name}_zones_s": [0.0] * (len(edges) + 1) if edges else None
+              for name, edges in boundaries.items()}
+    if not any(totals.values()):
+        return totals
+    for activity in Activity.objects.filter(pk__in=[item["id"] for item in activities]).select_related("latest"):
+        version = activity.latest
+        if zone_boundaries(version.snapshot["athlete"]) == boundaries:
+            metrics = version.metrics
+        else:
+            data = read_arrays(version, ["t", "valid", "paused", "power", "hr_i"])
+            metrics = recorded_zone_times(data, boundaries)
+        for key, durations in totals.items():
+            if durations and metrics.get(key):
+                totals[key] = [before + new for before, new in zip(durations, metrics[key], strict=True)]
+    return totals
 
 
 @api_view(["GET"])
@@ -91,9 +110,11 @@ def training(request, section):
     week["sessions"] = len(weekly)
     week["rest"] = sum(r["status"] == "rest" for r in weekly_daily)
     week["hard"] = sum((a.get("if") or 0) >= .9 or (a.get("rpe") or 0) >= 7 for a in weekly)
-    week["power_zones_s"] = [sum((a.get("power_zones_s") or [0] * 7)[i] for a in weekly) for i in range(7)]
+    profile = athlete_snapshot(today)
+    boundaries = zone_boundaries(profile)
+    week.update(weekly_zone_times(weekly, boundaries))
     week.update(monotony([r["load"] for r in weekly_daily] if len(weekly_daily) == 7 else []))
-    return Response({"today": today, "method": method, "profile": athlete_snapshot(today),
+    return Response({"today": today, "method": method, "profile": profile, "zone_edges": boundaries,
                      "latest": series[-1], "series": series[-180:], "readiness": readiness,
                      "recommendation": advice, "week": week,
                      "weeks": [{"date": k, **v} for k, v in sorted(by_week.items())],

@@ -5,6 +5,7 @@ from .cleaning import runs
 
 DURATIONS = (5, 15, 30, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200)
 POWER_ZONES = (.55, .75, .90, 1.05, 1.20, 1.50)
+HR_ZONES = (.60, .70, .80, .90)
 
 
 def integral_series(t: np.ndarray, watts: np.ndarray) -> np.ndarray:
@@ -58,6 +59,18 @@ def zones(values: np.ndarray, seconds: np.ndarray, edges: tuple) -> list[float]:
     known = np.isfinite(values) & (seconds > 0)
     index = np.searchsorted(edges, values[known], side="left")
     return np.bincount(index, weights=seconds[known], minlength=len(edges) + 1).tolist()
+
+
+def zone_boundaries(athlete: dict) -> dict[str, tuple[float, ...] | None]:
+    ftp = athlete.get("ftp")
+    mode = athlete.get("hr_zone_mode", "max")
+    maximum = athlete.get("hr_threshold" if mode == "threshold" else "hr_max")
+    base = athlete.get("hr_rest") if mode == "reserve" else 0
+    return {
+        "power": tuple(ftp * edge for edge in athlete.get("power_zone_edges", POWER_ZONES)) if ftp else None,
+        "hr": tuple(base + (maximum - base) * edge for edge in athlete.get("hr_zone_edges", HR_ZONES))
+        if maximum and base is not None and maximum > base else None,
+    }
 
 
 def critical_power(efforts: list[tuple[float, float]]) -> dict | None:

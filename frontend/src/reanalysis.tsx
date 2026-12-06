@@ -77,7 +77,7 @@ export function Reanalysis({ activity, baseline, close, changed }: {
         {bikes.data?.map(option => <option key={option.id} value={option.id}>{option.bicycle_name} · {option.name}</option>)}
       </select></FormField>
       <label className="check"><input type="checkbox" checked={refresh} onChange={e => setRefresh(e.target.checked)}/>
-        Aplicar historial del ciclista para la fecha de la actividad</label>
+        Aplicar los valores del ciclista en la fecha de la actividad y la configuración de zonas vigente</label>
       <details><summary>Parámetros físicos y ambientales</summary><div className="form-grid">
         {Object.entries(physicalLabels).map(([key, label]) => <FormField key={key} label={label}><input
           name={key} type="number" step="any" placeholder={String(baseline?.snapshot.physical[key] ?? '')}/></FormField>)}

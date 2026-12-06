@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Bike, CircleGauge, Plus, Settings2 } from 'lucide-react'
 import { day, fmt, methods, send, todayIso, type Activity, type Bike as BikeData, type Configuration, type Dict } from './api'
 import { Heading } from './dashboard'
@@ -19,15 +19,21 @@ const qualityFocus = { endurance: 'Resistencia en Z2', tempo: 'Tempo', sweetspot
 const readinessLabels: Record<string, string> = { sleep_hours: 'Sueño', hrv: 'HRV', resting_hr: 'FC en reposo',
   soreness: 'Molestia muscular', fatigue: 'Fatiga subjetiva', rpe: 'RPE reciente', balance: 'Balance de carga', recent_load: 'Carga reciente' }
 
-export function Profile({ revision, changed }: Props) {
+export function Profile({ revision, changed, showZones = false }: Props & { showZones?: boolean }) {
   const athlete = useData<Dict & { current: Dict }>('athletes/', revision)
   const history = useData<Dict[]>('athletes/metrics/', revision)
   const settings = useData<Dict>('settings/', revision)
   const [error, setError] = useState('')
+  const [zoneError, setZoneError] = useState('')
   const [saved, setSaved] = useState('')
+  const zoneSettingsReady = !settings.loading && !athlete.loading
+  useEffect(() => {
+    if (showZones && zoneSettingsReady) document.getElementById('zonas-entrenamiento')?.scrollIntoView()
+  }, [showZones, zoneSettingsReady])
   async function update(event: FormEvent<HTMLFormElement>, section: string) {
     event.preventDefault()
-    setError(''); setSaved('')
+    const reportError = section === 'zones' ? setZoneError : setError
+    reportError(''); setSaved('')
     const entries: Dict = Object.fromEntries(new FormData(event.currentTarget))
     try {
       if (section === 'profile') {
@@ -36,11 +42,17 @@ export function Profile({ revision, changed }: Props) {
       } else if (section === 'metrics') {
         for (const key of Object.keys(heart)) entries[key] = entries[key] === '' ? null : Number(entries[key])
         await send('athletes/metrics/', entries)
+      } else if (section === 'zones') {
+        for (const key of ['power_zone_edges', 'hr_zone_edges']) {
+          entries[key] = String(entries[key]).trim().split(/\s+/).map(value => Number(value.replace(',', '.')) / 100)
+        }
+        entries.ftp_factor = Number(entries.ftp_factor)
+        await send('settings/', entries, 'PATCH')
       } else {
         const options = { ...entries }
-        for (const key of ['ctl_days', 'atl_days', 'trimp_a', 'trimp_b', 'ftp_factor']) options[key] = Number(entries[key])
+        for (const key of ['ctl_days', 'atl_days', 'trimp_a', 'trimp_b']) options[key] = Number(entries[key])
         options.map_tiles = entries.map_tiles === 'on'
-        for (const key of ['hr_zone_edges', 'tsb_thresholds']) options[key] = String(entries[key]).split(',').map(value => Number(value.trim()))
+        options.tsb_thresholds = String(entries.tsb_thresholds).split(',').map(value => Number(value.trim()))
         options.geometry = Object.fromEntries(Object.keys(geometry).map(key => [key, Number(entries[key])]))
         options.readiness_weights = Object.fromEntries(Object.keys(readinessLabels).map(key => [key, Number(entries[key])]))
         options.recommendation_rules = { quality_focus: entries.quality_focus,
@@ -49,7 +61,7 @@ export function Profile({ revision, changed }: Props) {
         await send('settings/', options, 'PATCH')
       }
       setSaved(section); changed()
-    } catch (failure) { setError((failure as Error).message) }
+    } catch (failure) { reportError((failure as Error).message) }
   }
   function footer(section: string, label: string) {
     return <footer className="form-actions">{saved === section && <span className="tag" role="status">Cambios guardados</span>}
@@ -83,13 +95,34 @@ export function Profile({ revision, changed }: Props) {
         </form>}
       </Card>
     </div>
+    <div id="zonas-entrenamiento">
+      <Card title="Zonas de entrenamiento" description="Escribe los límites superiores en orden ascendente, separados por espacios.">
+        <ErrorBox message={zoneError}/>
+        {settings.data && <form key={JSON.stringify([settings.data.power_zone_edges, settings.data.hr_zone_edges,
+          settings.data.hr_zone_mode, settings.data.ftp_factor])} onSubmit={e => update(e, 'zones')}>
+          <div className="form-grid">
+            <FormField label="Límites de potencia (% del FTP)"><input name="power_zone_edges" required
+              defaultValue={(settings.data.power_zone_edges as number[]).map(value => fmt(value * 100, 6)).join(' ')}/></FormField>
+            <FormField label="Referencia de pulso"><select name="hr_zone_mode" defaultValue={String(settings.data.hr_zone_mode)}>
+              <option value="max">Frecuencia máxima</option><option value="reserve">Frecuencia de reserva</option>
+              <option value="threshold">Frecuencia de umbral</option></select></FormField>
+            <FormField label="Límites de pulso (% de la referencia)"><input name="hr_zone_edges" required
+              defaultValue={(settings.data.hr_zone_edges as number[]).map(value => fmt(value * 100, 6)).join(' ')}/></FormField>
+            <FormField label="Factor FTP de 20 min"><input name="ftp_factor" required type="number" min=".65" max="1.15"
+              step="any" defaultValue={String(settings.data.ftp_factor)}/></FormField>
+          </div>
+          <p className="footnote">Al importar un FIT, el mejor esfuerzo continuo de 20 min multiplicado por este factor actualiza el FTP si supera el valor vigente.</p>
+          {footer('zones', 'Guardar zonas')}
+        </form>}
+      </Card>
+    </div>
     <Card title="Historial del ciclista">
       {history.data?.length ? <div className="table-wrap"><table><thead><tr><th>Fecha efectiva</th><th>Peso</th><th>FTP</th>
         <th>FC umbral</th><th>Eficiencia</th><th>Nota</th></tr></thead><tbody>
         {history.data.map(row => <tr key={String(row.id)}><td>{row.effective_on === '1900-01-01' ? 'Inicial' :
           day(String(row.effective_on), { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-          <td>{fmt(row.body_kg, 1, 'kg')}</td><td>{fmt(row.ftp, 0, 'W')}</td><td>{fmt(row.hr_threshold, 0, 'lpm')}</td>
-          <td>{fmt(Number(row.efficiency) * 100, 1, '%')}</td><td>{String(row.note || '—')}</td></tr>)}
+          <td>{fmt(row.body_kg, 0, 'kg')}</td><td>{fmt(row.ftp, 0, 'W')}</td><td>{fmt(row.hr_threshold, 0, 'lpm')}</td>
+          <td>{fmt(Number(row.efficiency) * 100, 0, '%')}</td><td>{String(row.note || '—')}</td></tr>)}
       </tbody></table></div> : <Empty>Sin valores registrados.</Empty>}
     </Card>
     <Card title="Preferencias de análisis" action={<span className="metric-icon tone-green"><Settings2 size={18}/></span>}>
@@ -98,12 +131,8 @@ export function Profile({ revision, changed }: Props) {
           <FormField label="Serie principal de carga"><select name="load_method" defaultValue={String(settings.data.load_method)}>
             {Object.entries(methods).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></FormField>
           {Object.entries({ ctl_days: 'Constante CTL (días)', atl_days: 'Constante ATL (días)', trimp_a: 'Coeficiente TRIMP a',
-            trimp_b: 'Coeficiente TRIMP b', ftp_factor: 'Factor FTP de 20 min' }).map(([key, label]) =>
+            trimp_b: 'Coeficiente TRIMP b' }).map(([key, label]) =>
             <FormField label={label} key={key}><input name={key} required type="number" step="any" defaultValue={String(settings.data?.[key] ?? '')}/></FormField>)}
-          <FormField label="Zonas de frecuencia cardíaca"><select name="hr_zone_mode" defaultValue={String(settings.data.hr_zone_mode)}>
-            <option value="max">Frecuencia máxima</option><option value="reserve">Frecuencia de reserva</option>
-            <option value="threshold">Frecuencia de umbral</option></select></FormField>
-          <FormField label="Límites de FC en fracciones de base"><input name="hr_zone_edges" required defaultValue={String(settings.data.hr_zone_edges)}/></FormField>
           <FormField label="Umbrales TSB de la serie TSS"><input name="tsb_thresholds" required defaultValue={String(settings.data.tsb_thresholds)}/></FormField>
         </div>
         <label className="check"><input type="checkbox" name="map_tiles" defaultChecked={Boolean(settings.data.map_tiles)}/>
@@ -149,7 +178,7 @@ export function Bicycles({ revision, changed }: Props) {
       {bicycles.data?.map(bike => <Card key={bike.id} title={bike.name} description={bike.bicycle_type}
         action={<span className="metric-icon tone-green"><Bike size={19}/></span>}>
         <div className="compact-values">{configs.data?.filter(config => config.bicycle === bike.id).map(config => <div key={config.id}>
-          <span>{config.name} <small>{fmt(Number(config.bicycle_kg) + Number(config.extra_kg), 1, 'kg')} · CdA {fmt(config.cda, 2)}</small></span>
+          <span>{config.name} <small>{fmt(Number(config.bicycle_kg) + Number(config.extra_kg), 0, 'kg')} · CdA {fmt(config.cda, 0)}</small></span>
           <button className="text-link" onClick={() => { setEdit({ bike, config }); setError('') }}>Editar configuración</button>
         </div>)}</div>
         <footer className="form-actions">
@@ -224,10 +253,10 @@ function Calibration({ revision, changed }: Props) {
     </form> : <Empty icon={<CircleGauge size={22}/>}>Se requieren al menos dos actividades independientes con potencia medida.</Empty>}
     <ErrorBox message={error || activities.error || history.error}/>
     {(result ?? history.data?.[0]) && <div className="compact-values">
-      {Object.entries((result ?? history.data![0]).result.parameters).map(([key, value]) => <div key={key}><span>{key}</span><b>{fmt(value, 4)}</b></div>)}
+      {Object.entries((result ?? history.data![0]).result.parameters).map(([key, value]) => <div key={key}><span>{key}</span><b>{fmt(value, 0)}</b></div>)}
       {Object.entries({ mae_w: 'MAE de validación', rmse_w: 'RMSE de validación', bias_w: 'Sesgo medio de validación',
         work_error_kj: 'Error de trabajo (kJ)' }).map(([key, label]) => <div key={key}><span>{label}</span>
-          <b>{fmt((result ?? history.data![0]).result.validation[key], 2)}</b></div>)}
+          <b>{fmt((result ?? history.data![0]).result.validation[key], 0)}</b></div>)}
     </div>}
     {config && result && <div className="form-actions"><button className="button secondary" disabled={applied}
       onClick={async () => { try { await send(`bicycle-configurations/${config}/`, result.result.parameters, 'PATCH'); setApplied(true); changed() }

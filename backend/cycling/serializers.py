@@ -2,6 +2,7 @@ import math
 
 from rest_framework import serializers
 
+from engine.performance import POWER_ZONES, zone_boundaries
 from engine.physics import MAX_DRAFTING_REDUCTION
 from engine.training import METHODS, QUALITY_SESSIONS
 
@@ -134,6 +135,11 @@ class ActivitySerializer(serializers.ModelSerializer):
 
 
 class VersionSerializer(serializers.ModelSerializer):
+    zone_edges = serializers.SerializerMethodField()
+
+    def get_zone_edges(self, obj):
+        return zone_boundaries(obj.snapshot["athlete"])
+
     class Meta:
         model = AnalysisVersion
         exclude = ("storage_key",)
@@ -200,6 +206,8 @@ class SettingsSerializer(serializers.Serializer):
     map_tiles = serializers.BooleanField(required=False)
     recommendation_rules = RecommendationSerializer(required=False)
     geometry = GeometrySerializer(required=False)
+    power_zone_edges = serializers.ListField(child=numeric(.1, 3), min_length=len(POWER_ZONES),
+                                             max_length=len(POWER_ZONES), required=False)
     hr_zone_mode = serializers.ChoiceField(["max", "reserve", "threshold"], required=False)
     hr_zone_edges = serializers.ListField(child=numeric(.1, 2), min_length=2, max_length=9, required=False)
     trimp_a = numeric(.01, 10, required=False)
@@ -210,7 +218,7 @@ class SettingsSerializer(serializers.Serializer):
     readiness_weights = serializers.DictField(child=numeric(0, 10), required=False)
 
     def validate(self, attrs):
-        for key in ("hr_zone_edges", "tsb_thresholds"):
+        for key in ("power_zone_edges", "hr_zone_edges", "tsb_thresholds"):
             values = attrs.get(key, [])
             if values != sorted(set(values)):
                 raise serializers.ValidationError({key: "Usa umbrales distintos en orden ascendente."})

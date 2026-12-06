@@ -50,7 +50,7 @@ function App() {
     case 'simulador': content = <Simulator />; break
     case 'comparaciones': content = <Comparisons revision={revision} />; break
     case 'bicicletas': content = <Bicycles revision={revision} changed={changed} />; break
-    case 'configuracion': content = <Profile revision={revision} changed={changed} />; break
+    case 'configuracion': content = <Profile revision={revision} changed={changed} showZones={record === 'zonas'} />; break
     default: content = <Dashboard revision={revision} importing={() => setImporting(true)} />
   }
   return <div className="app">

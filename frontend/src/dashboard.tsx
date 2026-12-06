@@ -1,25 +1,41 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { Activity, ArrowUpRight, Bike, CalendarDays, ChartNoAxesCombined, Clock, Flag,
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { Activity, ArrowUpRight, Bike, CalendarDays, ChartNoAxesCombined, CircleHelp, Clock, Flag,
   Gauge, HeartPulse, Mountain, Scale, Sparkles, Target, Zap } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer,
   Tooltip, XAxis, YAxis } from 'recharts'
 import { day, duration, fmt, methods, numeric, scaled, send, sources, type DashboardData, type Dict } from './api'
 import { Card, Empty, ErrorBox, FormField, Loading, useData } from './ui'
+import { ZoneCard } from './zones'
 
 import { chartAxis, chartColors, chartCursor, chartGrid, chartTooltip } from './chart-theme'
 function Tile({ title, value, caption, icon, tone = 'green', explanation }: {
   title: string; value: string; caption: string; icon: ReactNode; tone?: string; explanation?: string
 }) {
-  return <Card title={title} className="metric-tile" explanation={explanation}
-    action={<span className={`metric-icon tone-${tone}`}>{icon}</span>}>
-    <strong>{value}</strong><small>{caption}</small>
-  </Card>
-}
-
-function Definitions({ items }: { items: Record<string, string> }) {
-  return <dl className="explanation-definitions">{Object.entries(items).map(([label, text]) =>
-    <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}
-  </dl>
+  const id = useId()
+  const [help, setHelp] = useState<'hover' | 'focus' | 'pinned' | null>(null)
+  useEffect(() => {
+    if (!help) return
+    const dismiss = (event: KeyboardEvent) => { if (event.key === 'Escape') setHelp(null) }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [help])
+  return <div className="metric-tile-wrap"
+    onPointerEnter={event => { if (explanation && event.pointerType === 'mouse') setHelp(current => current ?? 'hover') }}
+    onPointerLeave={event => { if (event.pointerType === 'mouse') setHelp(current => current === 'hover' ? null : current) }}>
+    <Card title={title} className="metric-tile" action={<div className="metric-actions">
+      <span className={`metric-icon tone-${tone}`}>{icon}</span>
+      {explanation && <button className="metric-info-button" type="button" aria-label={`Explicación de ${title}`}
+        aria-describedby={id} aria-expanded={Boolean(help)} aria-controls={id}
+        onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setHelp('focus') }}
+        onBlur={() => setHelp(current => current === 'hover' ? current : null)}
+        onClick={() => setHelp(current => current === 'pinned' ? null : 'pinned')}>
+        <CircleHelp size={16} aria-hidden="true"/>
+      </button>}
+    </div>}>
+      <strong>{value}</strong><small>{caption}</small>
+    </Card>
+    {explanation && <div className="metric-info" id={id} role="tooltip" hidden={!help}>{explanation}</div>}
+  </div>
 }
 export function Heading({ title, intro, action }: { title: string; intro: string; action?: ReactNode }) {
   return <div className="page-heading"><div><h1>{title}</h1><p>{intro}</p></div>{action}</div>
@@ -86,7 +102,6 @@ export function Dashboard({ revision, importing, fitness = false }: {
       </div>
       <div className="dashboard-middle">
         <Card title="Evolución de la carga" description={`${methods[data.method]} · forma física, fatiga y balance`}
-          explanation="Muestra cómo cambian la carga a largo plazo (CTL), la carga reciente (ATL) y su diferencia al comenzar el día (TSB). Los botones cambian el período visible."
           action={<div className="switches" aria-label="Período">
             {[28, 42, 90].map(period => <button className={days === period ? 'active' : ''} key={period} onClick={() => setDays(period)}>{period} d</button>)}
           </div>}>
@@ -95,74 +110,51 @@ export function Dashboard({ revision, importing, fitness = false }: {
             <span key={label}><i style={{ background: chartColors[Number(shade)] }}/>{label}</span>)}</div>
           {!data.latest.initialized && <p className="footnote">Historial en inicialización. Los días sin datos se mantienen como desconocidos.</p>}
         </Card>
-        <Card title="Recomendación de hoy" className="today-card" action={<span className="recommend-icon"><Flag size={20}/></span>}
-          explanation="Sugerencia de entrenamiento basada en tu carga reciente y los datos de recuperación que registraste.">
+        <Card title="Recomendación de hoy" className="today-card" action={<span className="recommend-icon"><Flag size={20}/></span>}>
           <h3>{data.recommendation.title}</h3>
           <ul>{data.recommendation.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           {data.recommendation.state && <span className="tag">{data.recommendation.state}</span>}
           <a href="#entrenamiento" className="recommend-link">Registrar recuperación <ArrowUpRight size={16}/></a>
         </Card>
       </div>
-      <Card title="Esta semana" action={<a className="text-link" href="#calendario">Ver calendario <ArrowUpRight size={15}/></a>}
-        explanation={<Definitions items={{
-          Carga: `Suma de la carga registrada desde el lunes mediante ${methods[data.method]}.`,
-          Distancia: 'Kilómetros acumulados en las actividades de la semana.',
-          'Tiempo en movimiento': 'Tiempo que estuviste en movimiento durante tus actividades.',
-          'Desnivel positivo': 'Suma de los metros ganados en las subidas.',
-          'Sesiones exigentes': 'Actividades con intensidad de 0,90 o más, o esfuerzo percibido de 7 sobre 10 o más.',
-          'Descansos confirmados': 'Días que marcaste como descanso en el calendario.',
-          Monotonía: 'Carga media diaria dividida por su desviación estándar. Sube cuando haces cargas parecidas cada día.',
-          Strain: 'Carga total de la semana multiplicada por la monotonía.',
-        }}/> }>
+      <Card title="Esta semana" action={<a className="text-link" href="#calendario">Ver calendario <ArrowUpRight size={15}/></a>}>
         <div className="week-strip">
           {[
             [<Zap size={18}/>, 'Carga', fmt(data.week.load, 0)],
-            [<Bike size={18}/>, 'Distancia', scaled(data.week.distance_m, 1000, 1, 'km')],
+            [<Bike size={18}/>, 'Distancia', scaled(data.week.distance_m, 1000, 0, 'km')],
             [<Clock size={18}/>, 'Tiempo en movimiento', duration(data.week.moving_s)],
             [<Mountain size={18}/>, 'Desnivel positivo', fmt(data.week.ascent_m, 0, 'm')],
           ].map(([icon, label, value]) => <div className="week-item" key={String(label)}>{icon}<div><span>{label}</span><strong>{value}</strong></div></div>)}
         </div>
         <div className="week-strip week-extra">
           {Object.entries({ hard: 'Sesiones exigentes', rest: 'Descansos confirmados', monotony: 'Monotonía', strain: 'Strain' }).map(([key, label]) =>
-            <div className="week-item" key={key}><div><span>{label}</span><strong>{fmt(data.week[key], key === 'monotony' ? 2 : 0)}</strong></div></div>)}
+            <div className="week-item" key={key}><div><span>{label}</span><strong>{fmt(data.week[key], 0)}</strong></div></div>)}
         </div>
       </Card>
       <div className="dash-lower">
-        <Card title="Actividades recientes" action={<a className="text-link" href="#actividades">Ver todas <ArrowUpRight size={15}/></a>}
-          explanation="Cada salida muestra fecha, distancia, tiempo en movimiento y potencia media. La etiqueta indica el origen de la potencia.">
+        <Card title="Actividades recientes" action={<a className="text-link" href="#actividades">Ver todas <ArrowUpRight size={15}/></a>}>
           {!data.recent.length ? <Empty><strong>Aún no hay actividades</strong><p>Importa tu primer FIT para analizar tu recorrido.</p>
             <button className="button secondary" onClick={importing}>Importar un archivo</button></Empty> :
             <div className="recent-list">{data.recent.map(activity => <a href={`#actividades/${activity.id}`} key={activity.id}>
               <span className="metric-icon tone-green"><Bike size={18}/></span>
-              <div><strong>{activity.title}</strong><small>{day(activity.date)} · {scaled(activity.distance_m, 1000, 1, 'km')} · {duration(activity.moving_s)}</small></div>
+              <div><strong>{activity.title}</strong><small>{day(activity.date)} · {scaled(activity.distance_m, 1000, 0, 'km')} · {duration(activity.moving_s)}</small></div>
               <strong>{fmt(activity.power_mean_w, 0, 'W')}</strong><span className="tag">{sources[String(activity.power_source)] ?? 'Sin potencia'}</span></a>)}</div>}
         </Card>
-        <Card title="Perfil del ciclista" action={<a className="text-link" href="#configuracion">Editar <ArrowUpRight size={15}/></a>}
-          explanation={<Definitions items={{
-            'FTP actual': 'Potencia umbral funcional en vatios, usada como referencia para tus zonas y el TSS.',
-            'Peso corporal': 'Tu último peso registrado con vigencia para hoy.',
-            'FTP relativo': 'FTP dividido por el peso corporal, en vatios por kilogramo.',
-          }}/> }>
+        <Card title="Perfil del ciclista" action={<a className="text-link" href="#configuracion">Editar <ArrowUpRight size={15}/></a>}>
           <div className="compact-values"><div><Zap size={17}/><span>FTP actual</span><b>{fmt(ftp, 0, 'W')}</b></div>
-            <div><Scale size={17}/><span>Peso corporal</span><b>{fmt(weight, 1, 'kg')}</b></div>
+            <div><Scale size={17}/><span>Peso corporal</span><b>{fmt(weight, 0, 'kg')}</b></div>
             <div><Gauge size={17}/><span>FTP relativo</span><b>{fmt(ftp && weight ? ftp / weight : null, 2, 'W/kg')}</b></div></div>
         </Card>
       </div>
       <div className="dash-lower">
-        <Card title="Curva de potencia" action={<a className="text-link" href="#rendimiento">Ver rendimiento <ArrowUpRight size={15}/></a>}
-          explanation="Tu mejor potencia media para cada duración. Las curvas muestran por separado los esfuerzos medidos y los estimados.">
+        <Card title="Curva de potencia" action={<a className="text-link" href="#rendimiento">Ver rendimiento <ArrowUpRight size={15}/></a>}>
           <CurveChart data={performance.data} height={238}/>
         </Card>
-        <Card title="Evolución de FTP, peso y W/kg"
-          explanation="Historial de los valores que registraste. La línea de W/kg divide el FTP entre el peso vigente en cada fecha.">
+        <Card title="Evolución de FTP, peso y W/kg">
           <HistoryChart history={performance.data?.history ?? []}/>
         </Card>
       </div>
-      <div className="dash-lower">
-        <Card title="Historial de carga y volumen" explanation={period === 'monthly' ?
-          `Cada barra suma la carga del mes mediante ${methods[data.method]}.` :
-          `Cada barra muestra el total semanal de ${labels[series].toLowerCase()}.`}
-          action={<div className="inline-controls">
+      <Card title="Historial de carga y volumen" action={<div className="inline-controls">
           <select aria-label="Período de historial" value={period} onChange={e => { setPeriod(e.target.value); setSeries('load') }}>
             <option value="weekly">Semanal</option><option value="monthly">Mensual</option></select>
           {period === 'weekly' && <select aria-label="Métrica semanal" value={series} onChange={e => setSeries(e.target.value)}>
@@ -170,28 +162,16 @@ export function Dashboard({ revision, importing, fitness = false }: {
         </div>}>
           {data.recent.length ? <ResponsiveContainer width="100%" height={205}><BarChart data={period === "monthly" ? data.months.map(row => ({ ...row, date: row.date + "-01" })) : history} margin={{ left: -12 }}>
             <CartesianGrid vertical={false} stroke={chartGrid}/><XAxis dataKey="date" tickFormatter={v => day(v)} tick={chartAxis} minTickGap={24}/>
-            <YAxis tick={chartAxis}/><Tooltip labelFormatter={v => day(String(v))} contentStyle={chartTooltip} cursor={{ fill: 'var(--hover-surface)' }}/>
+            <YAxis tick={chartAxis} allowDecimals={false} tickFormatter={v => fmt(v)}/><Tooltip labelFormatter={v => day(String(v))} formatter={value => fmt(value)} contentStyle={chartTooltip} cursor={{ fill: 'var(--hover-surface)' }}/>
             <Bar dataKey={series} name={labels[series]} fill={chartColors[0]} activeBar={{ fill: 'var(--hover)' }} radius={[5, 5, 0, 0]} isAnimationActive={false}/>
           </BarChart></ResponsiveContainer> : <Empty icon={<ChartNoAxesCombined size={23}/>}>Sin historial semanal</Empty>}
-        </Card>
-        <Card title="Distribución de potencia" description="Tiempo por zona esta semana"
-          explanation="Tiempo acumulado en cada rango de intensidad, de Z1 a Z7. Las zonas de cada salida se basan en el FTP que tenías en su fecha.">
-          <ZoneChart values={Array.isArray(data.week.power_zones_s) && data.week.power_zones_s.some(v => Number(v) > 0) ?
-            data.week.power_zones_s : undefined}/>
-        </Card>
+      </Card>
+      <div className="dash-lower">
+        <ZoneCard kind="power" edges={data.zone_edges.power} times={data.week.power_zones_s} weekly/>
+        <ZoneCard kind="hr" edges={data.zone_edges.hr} times={data.week.hr_zones_s} weekly/>
       </div>
     </>}
   </>
-}
-
-export function ZoneChart({ values }: { values?: unknown[] }) {
-  if (!values?.length) return <Empty icon={<Gauge size={21}/>}>Zonas sin datos suficientes</Empty>
-  const operational = ['Recuperación', 'Resistencia', 'Tempo', 'Umbral', 'VO₂ máx.', 'Anaeróbica', 'Neuromuscular']
-  const peak = Math.max(1, ...values.map(Number))
-  return <div className="zones">{values.map((value, index) => <div key={index}>
-    <b>Z{index + 1}</b><span>{values.length === 7 ? operational[index] : ''}</span>
-    <i><em style={{ width: (Number(value) / peak * 100) + '%' }}/></i><strong>{duration(value)}</strong>
-  </div>)}</div>
 }
 
 type Curve = {
@@ -205,7 +185,7 @@ function CurveChart({ data, height }: { data?: Curve; height: number }) {
   if (!points.length) return <Empty>Importa actividades con una señal de potencia suficiente.</Empty>
   return <ResponsiveContainer width="100%" height={height}><LineChart data={points}>
     <CartesianGrid vertical={false} stroke={chartGrid}/><XAxis dataKey="seconds" tickFormatter={s => duration(s)} tick={chartAxis}/>
-    <YAxis width={42} tick={chartAxis}/><Tooltip labelFormatter={s => duration(s)} contentStyle={chartTooltip} cursor={chartCursor}/><Legend/>
+    <YAxis width={42} tick={chartAxis} allowDecimals={false} tickFormatter={v => fmt(v)}/><Tooltip labelFormatter={s => duration(s)} formatter={value => fmt(value)} contentStyle={chartTooltip} cursor={chartCursor}/><Legend/>
     <Line dataKey="measured" name="Medida (W)" stroke={chartColors[0]} strokeWidth={2.5} connectNulls isAnimationActive={false}/>
     <Line dataKey="estimated" name="Estimada (W)" stroke={chartColors[1]} strokeWidth={2.5} connectNulls isAnimationActive={false}/>
   </LineChart></ResponsiveContainer>
@@ -216,9 +196,9 @@ function HistoryChart({ history }: { history: Dict[] }) {
     Number(row.ftp) / Number(row.body_kg) : null }))
   return <ResponsiveContainer width="100%" height={235}><LineChart data={data}>
     <CartesianGrid vertical={false} stroke={chartGrid}/><XAxis dataKey="effective_on" tickFormatter={s => s === '1900-01-01' ? 'Inicial' : day(s)} tick={chartAxis}/>
-    <YAxis yAxisId="ftp" width={39} tick={chartAxis}/><YAxis yAxisId="kg" orientation="right" width={32} tick={chartAxis}/>
-    <YAxis yAxisId="ratio" orientation="right" width={29} tick={chartAxis}/>
-    <Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={s => s === '1900-01-01' ? 'Inicial' : day(String(s))} formatter={v => fmt(v, 2)}/><Legend/>
+    <YAxis yAxisId="ftp" width={39} tick={chartAxis} allowDecimals={false} tickFormatter={v => fmt(v)}/><YAxis yAxisId="kg" orientation="right" width={32} tick={chartAxis} allowDecimals={false} tickFormatter={v => fmt(v)}/>
+    <YAxis yAxisId="ratio" orientation="right" width={29} tick={chartAxis} tickFormatter={v => fmt(v, 1)}/>
+    <Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={s => s === '1900-01-01' ? 'Inicial' : day(String(s))} formatter={(v, name) => fmt(v, name === 'FTP (W/kg)' ? 2 : 0)}/><Legend/>
     <Line yAxisId="ftp" dataKey="ftp" name="FTP (W)" stroke={chartColors[0]} strokeWidth={2}/>
     <Line yAxisId="kg" dataKey="body_kg" name="Peso (kg)" stroke={chartColors[2]} strokeWidth={2}/>
     <Line yAxisId="ratio" dataKey="ratio" name="FTP (W/kg)" stroke={chartColors[1]} strokeWidth={2}/>
@@ -241,7 +221,7 @@ export function Performance({ revision }: { revision: number }) {
       <Tile title="FTP orientativo" value={fmt(data?.ftp_20min_w, 0, 'W')} caption={data?.ftp_20min_source ?
         `20 min · ${sources[data.ftp_20min_source]} × ${data.ftp_factor}` : 'Mejor esfuerzo de 20 min'} icon={<Target size={18}/>} tone="blue"/>
       <Tile title="Potencia crítica" value={fmt(result?.cp_w, 0, 'W')} caption="Prueba de esfuerzos máximos" icon={<Gauge size={18}/>} tone="neutral"/>
-      <Tile title="Trabajo sobre CP" value={scaled(result?.w_prime_j, 1000, 1, 'kJ')} caption="Capacidad de trabajo · W′" icon={<Sparkles size={18}/>}/>
+      <Tile title="Trabajo sobre CP" value={scaled(result?.w_prime_j, 1000, 0, 'kJ')} caption="Capacidad de trabajo · W′" icon={<Sparkles size={18}/>}/>
     </div>
     <Card title="Curva de potencia" action={<div className="inline-controls"><FormField label="Desde"><input type="date" value={start}
       onChange={e => setStart(e.target.value)}/></FormField><FormField label="Hasta"><input type="date" value={end}
@@ -269,7 +249,7 @@ export function Performance({ revision }: { revision: number }) {
           <ErrorBox message={error}/><div className="form-actions"><button className="button secondary" type="button"
             onClick={() => setEfforts([...efforts, { duration_s: '', watts: '' }])}>Añadir esfuerzo</button>
             <button className="button primary">Calcular</button></div>
-          {result && <p className="footnote">RMSE del ajuste {fmt(result.rmse_w, 1, 'W')}</p>}
+          {result && <p className="footnote">RMSE del ajuste {fmt(result.rmse_w, 0, 'W')}</p>}
         </form>
       </Card>
     </div>

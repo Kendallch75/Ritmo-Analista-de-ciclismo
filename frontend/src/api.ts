@@ -13,8 +13,10 @@ export type Climb = Metrics & { id: number; number: number; category: keyof type
 
 export type LoadPoint = { date: string; load: number | null; ctl: number | null; atl: number | null;
   tsb: number | null; status: string; coverage: number; initialized: boolean }
+export type ZoneEdges = { power: number[] | null; hr: number[] | null }
 export type DashboardData = {
   today: string; method: string; profile: Dict; latest: LoadPoint; series: LoadPoint[];
+  zone_edges: ZoneEdges;
   readiness: { score: number | null; coverage: number; signals: string[] };
   recommendation: { title: string; reasons: string[]; state: string | null };
   week: Metrics; weeks: (Metrics & { date: string })[]; months: (Metrics & { date: string })[];
@@ -22,7 +24,7 @@ export type DashboardData = {
 }
 export type Analysis = { id: number; engine: string; snapshot: {
   physical: Dict; geometry: Dict; athlete: Dict; sessions: Dict[]; events: Dict[]
-}; quality: Dict; metrics: Metrics; created_at: string }
+}; quality: Dict; metrics: Metrics; zone_edges: ZoneEdges; created_at: string }
 export type Records = { origin: number; temporal: Record<string, (number | null | boolean)[]>;
   spatial: Record<string, (number | null | boolean)[]> }
 export type Bike = { id: number; name: string; bicycle_type: string }
@@ -68,9 +70,11 @@ export function numeric(value: unknown): number | null {
 }
 export function fmt(value: unknown, digits = 0, suffix = '') {
   const number = numeric(value)
-  return number === null ? '—' : number.toLocaleString('es-CR', { maximumFractionDigits: digits }) + (suffix ? ' ' + suffix : '')
+  if (number === null) return '—'
+  const shown = digits === 0 ? Math.trunc(number) || 0 : number
+  return shown.toLocaleString('es-CR', { maximumFractionDigits: digits }) + (suffix ? ' ' + suffix : '')
 }
-export function scaled(value: unknown, divisor: number, digits = 1, suffix = '') {
+export function scaled(value: unknown, divisor: number, digits = 0, suffix = '') {
   const number = numeric(value)
   return fmt(number === null ? null : number / divisor, digits, suffix)
 }

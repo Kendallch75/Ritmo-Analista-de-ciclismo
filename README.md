@@ -34,8 +34,9 @@ entornos y la base de datos sin iniciar los servidores.
 
 En **Configuración**, registra el peso, el FTP y la frecuencia cardíaca de
 referencia con sus fechas efectivas. El perfil inicial usa 62 kg de masa
-corporal, 10 kg para bicicleta y equipo y 22 % de eficiencia bruta. FTP y
-frecuencias de referencia quedan vacíos hasta que se registran.
+corporal, 10 kg para bicicleta y equipo y 22 % de eficiencia bruta. El FTP
+también se puede registrar al importar un FIT con un esfuerzo de 20 minutos.
+En **Zonas de entrenamiento** puedes ajustar los límites de potencia y pulso.
 
 ## Uso
 

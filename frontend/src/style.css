@@ -89,22 +89,20 @@ svg { flex: none; }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .card-head h2 { font-weight: 730; font-size: 1.16rem; line-height: 1.23; }
 .card-head p { margin-top: 5px; font-size: .875rem; color: var(--muted); }
-.card-head-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; min-width: 0; }
-.card-explanation-toggle { display: grid; place-items: center; flex: 0 0 30px; width: 30px; height: 30px;
+.metric-actions { display: flex; align-items: center; flex-shrink: 0; gap: 7px; }
+.metric-info-button { display: grid; place-items: center; flex: 0 0 30px; width: 30px; height: 30px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--muted); }
-.card-explanation-toggle[aria-expanded=true] { color: var(--accent-blue); border-color: var(--accent-blue); }
-.card-explanation-toggle:hover { color: var(--hover-text); border-color: var(--hover); background: var(--hover-surface); }
-.card-explanation { margin-top: 12px; border-left: 2px solid var(--accent-blue); border-radius: 6px;
-  padding: 9px 11px; background: var(--blue-surface); color: var(--text); font-size: .84rem; line-height: 1.45; }
-.explanation-definitions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr)); gap: 9px 14px; margin: 0; }
-.explanation-definitions dt { font-weight: 670; }
-.explanation-definitions dd { margin: 2px 0 0; color: var(--muted); }
+.metric-info-button[aria-expanded=true] { color: var(--accent-blue); border-color: var(--accent-blue); }
+.metric-info-button:hover { color: var(--hover-text); border-color: var(--hover); background: var(--hover-surface); }
+.metric-info { position: absolute; z-index: 10; inset-inline: 0; bottom: calc(100% - 3px);
+  border: 1px solid var(--line); border-left: 2px solid var(--accent-blue); border-radius: 9px;
+  padding: 10px 12px; background: var(--surface-raised); box-shadow: var(--shadow);
+  color: var(--text); font-size: .84rem; line-height: 1.45; }
 .metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
-.metric-tile { min-height: 120px; padding: 15px 17px; display: flex; flex-direction: column; gap: 5px; }
+.metric-tile-wrap { position: relative; min-width: 0; }
+.metric-tile { height: 100%; min-height: 120px; padding: 15px 17px; display: flex; flex-direction: column; gap: 5px; }
 .metric-tile .card-head { align-items: center; margin-bottom: 0; }
-.metric-tile .card-head-actions { flex-wrap: nowrap; flex-shrink: 0; }
 .metric-tile .card-head h2 { color: var(--muted); font-size: .9rem; letter-spacing: normal; font-weight: 620; }
-.metric-tile .card-explanation { margin-top: 4px; }
 .metric-icon { display: inline-flex; width: 35px; height: 35px; align-items: center; justify-content: center; border-radius: 9px; }
 .tone-green { background: var(--green-surface); color: var(--accent-green); }
 .tone-blue { background: var(--blue-surface); color: var(--accent-blue); }
@@ -121,7 +119,6 @@ svg { flex: none; }
 }
 .today-card .card-head { width: 100%; align-items: center; margin-bottom: 0; }
 .today-card .card-head h2 { font-size: .92rem; letter-spacing: normal; }
-.today-card .card-explanation { width: 100%; margin-top: 0; }
 .recommend-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
   color: var(--accent-blue); background: var(--blue-surface); }
 .today-card h3 { font-size: clamp(1.5rem, 2.7vw, 2.17rem); line-height: 1.08; font-weight: 740; max-width: 12ch; }
@@ -224,7 +221,11 @@ td:not(:first-child) { white-space: nowrap; }
 .stats-grid > div > span { font-size: .82rem; color: var(--muted); }
 .stats-grid > div > strong { font-size: 1rem; font-weight: 710; }
 .zones { display: grid; gap: 8px; }
-.zones > div { display: grid; grid-template-columns: auto minmax(0, 6.5rem) 1fr auto; align-items: center; gap: 7px; color: var(--muted); font-size: .82rem; }
+.zones > div { display: grid; grid-template-columns: 1.5rem max-content minmax(1rem, 1fr) minmax(4rem, auto);
+  align-items: center; gap: 8px; color: var(--muted); font-size: .82rem; }
+.zone-label { display: grid; min-width: 7rem; }
+.zone-label span, .zones strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.zones strong { text-align: right; }
 .zones i { height: 8px; background: var(--surface-raised); border-radius: 7px; overflow: hidden; }
 .zones em { display: block; height: 8px; background: var(--accent-green); border-radius: 7px; }
 .route-map { height: 290px; width: 100%; z-index: 1; border-radius: 10px; isolation: isolate; overflow: hidden; }

@@ -60,8 +60,8 @@ export function Training({ revision, changed }: { revision: number; changed: () 
       {records.data?.length ? <div className="table-wrap"><table><thead><tr><th>Fecha</th><th>Sueño</th><th>HRV</th>
         <th>Pulso</th><th>Fatiga</th><th>Molestia</th></tr></thead><tbody>
         {records.data.map(row => <tr key={String(row.day)}><td><button className="text-link" onClick={() => setSelected(String(row.day))}>{day(String(row.day))}</button></td>
-          <td>{fmt(row.sleep_hours, 1, 'h')}</td><td>{fmt(row.hrv, 1, 'ms')}</td><td>{fmt(row.resting_hr, 0, 'lpm')}</td>
-          <td>{fmt(row.fatigue, 1)}</td><td>{fmt(row.soreness, 1)}</td></tr>)}
+          <td>{fmt(row.sleep_hours, 0, 'h')}</td><td>{fmt(row.hrv, 0, 'ms')}</td><td>{fmt(row.resting_hr, 0, 'lpm')}</td>
+          <td>{fmt(row.fatigue, 0)}</td><td>{fmt(row.soreness, 0)}</td></tr>)}
       </tbody></table></div> : <Empty icon={<HeartPulse size={22}/>}>Aún no hay registros.</Empty>}
     </Card>
   </>
@@ -84,8 +84,8 @@ function LoadConversion() {
         <button className="button secondary" disabled={source === target || Boolean(query && conversion.loading)}>Ajustar conversión</button></div>
     </form>
     {conversion.data && <div className="compact-values">
-      <div><span>Factor estimado</span><b>{fmt(conversion.data.factor, 3)}</b></div>
-      <div><span>RMSE de validación</span><b>{fmt(conversion.data.validation_rmse, 1)}</b></div>
+      <div><span>Factor estimado</span><b>{fmt(conversion.data.factor, 0)}</b></div>
+      <div><span>RMSE de validación</span><b>{fmt(conversion.data.validation_rmse, 0)}</b></div>
       <div><span>Sesiones de validación</span><b>{fmt(conversion.data.validation_count, 0)}</b></div>
     </div>}
   </Card>
@@ -139,11 +139,11 @@ export function Calendar({ revision, changed }: { revision: number; changed: () 
           return <div key={dateKey} className={`calendar-cell ${dateKey === today ? 'current-day' : ''} ${scope === 'month' && stamp.getMonth() !== focus.getMonth() ? 'outside' : ''}`}>
             <button className="calendar-day" onClick={() => open(dateKey)} aria-label={`Planificar ${dateKey}`}>{stamp.getDate()}<Plus size={14}/></button>
             {workouts.map(item => <a className="calendar-event" href={`#actividades/${item.id}`} key={item.id}><Bike size={13}/>
-              <span>{item.title}<small>{duration(item.duration_s)} · {scaled(item.distance_m, 1000, 1, 'km')}
-                {item.if != null && ` · IF ${fmt(item.if, 2)}`}</small></span></a>)}
+              <span>{item.title}<small>{duration(item.duration_s)} · {scaled(item.distance_m, 1000, 0, 'km')}
+                {item.if != null && ` · IF ${fmt(item.if, 0)}`}</small></span></a>)}
             {plans.map(item => <button className={`calendar-event plan ${item.kind}`} key={item.id} onClick={() => open(dateKey)}>
               {item.title || (item.kind === 'rest' ? 'Descanso' : 'Sin información')}</button>)}
-            {daily?.load != null && <small className="calendar-note">Carga {fmt(daily.load, 1)}</small>}
+            {daily?.load != null && <small className="calendar-note">Carga {fmt(daily.load, 0)}</small>}
             {daily?.tsb != null && <small className="calendar-note">TSB {fmt(daily.tsb, 1)}</small>}
             {projected?.tsb != null && <small className="calendar-note">TSB proyectado {fmt(projected.tsb, 1)}</small>}
           </div>
@@ -229,8 +229,9 @@ export function Comparisons({ revision }: { revision: number }) {
           const value = item[key] ?? item.snapshot.physical[key] ?? item.snapshot.athlete[key]
           return typeof value === 'number' ? (key === 'mean_speed_mps' ? value * 3.6 : key === 'distance_m' ? value / 1000 : value) : null
         })
-        return <tr key={key}><td>{label}</td>{values.map((value, index) => <td key={index}>{fmt(value, 2)}</td>)}
-          <td>{fmt(values[0] !== null && values[1] !== null ? values[1] - values[0] : null, 2)}</td></tr>
+        const digits = key === 'power_wkg' ? 2 : 0
+        return <tr key={key}><td>{label}</td>{values.map((value, index) => <td key={index}>{fmt(value, digits)}</td>)}
+          <td>{fmt(values[0] !== null && values[1] !== null ? values[1] - values[0] : null, digits)}</td></tr>
       })}</tbody></table></div></Card>}
   </>
 }

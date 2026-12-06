@@ -11,9 +11,10 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone as local_time
 
-from engine.analysis import VERSION, analyze, parameters
+from engine.analysis import VERSION, analyze, parameters, recorded_zone_times, training_intensity
 from engine.fit import read_fit
 from engine.geography import Geometry
+from engine.performance import HR_ZONES, POWER_ZONES, zone_boundaries
 from engine.physics import Parameters
 from engine.training import DEFAULT_TSB, RULES, daily_series, load_values
 
@@ -23,9 +24,10 @@ from .models import (Activity, ActivityFile, ActivityLap, AnalysisVersion, Appli
 
 LOGGER = logging.getLogger(__name__)
 FILE_LIMIT = 64 * 1024 * 1024
+ATHLETE_VALUES = ("body_kg", "efficiency", "ftp", "hr_max", "hr_rest", "hr_threshold")
 DEFAULT_SETTINGS = {
     "load_method": "tss_estimated", "recommendation_rules": RULES, "ctl_days": 42, "atl_days": 7, "map_tiles": False,
-    "geometry": {}, "hr_zone_mode": "max", "hr_zone_edges": [.60, .70, .80, .90],
+    "geometry": {}, "power_zone_edges": list(POWER_ZONES), "hr_zone_mode": "max", "hr_zone_edges": list(HR_ZONES),
     "trimp_a": .64, "trimp_b": 1.92, "ftp_factor": .95, "tsb_thresholds": DEFAULT_TSB,
     "readiness_weights": {"sleep_hours": 2, "hrv": 2, "resting_hr": 2, "soreness": 1,
                           "fatigue": 2, "rpe": 1, "balance": 1, "recent_load": 1},
@@ -60,11 +62,34 @@ def local_day(stamp: datetime) -> date:
 
 def athlete_snapshot(day: date) -> dict:
     row = AthleteMetricsHistory.objects.filter(athlete_id=1, effective_on__lte=day).first()
-    attrs = ("body_kg", "efficiency", "ftp", "hr_max", "hr_rest", "hr_threshold")
-    snap = {attr: getattr(row, attr) for attr in attrs} if row else {"body_kg": 62, "efficiency": .22}
+    snap = {attr: getattr(row, attr) for attr in ATHLETE_VALUES} if row else {"body_kg": 62, "efficiency": .22}
     current = app_options()
     return {**snap, "effective_on": row.effective_on.isoformat() if row else None,
-            **{k: current[k] for k in ("hr_zone_mode", "hr_zone_edges", "trimp_a", "trimp_b")}}
+            **{k: current[k] for k in ("power_zone_edges", "hr_zone_mode", "hr_zone_edges", "trimp_a", "trimp_b")}}
+
+
+def raise_ftp_from_activity(day: date, metrics: dict) -> tuple[float, date] | None:
+    measured = metrics.get("measured_curve", {}).get(1200)
+    effort = measured or metrics.get("estimated_curve", {}).get(1200)
+    if not effort:
+        return None
+    ftp = round(effort * app_options()["ftp_factor"], 1)
+    today = local_time.localdate()
+    current = AthleteMetricsHistory.objects.filter(athlete_id=1, effective_on__lte=today).first()
+    if not 10 <= ftp <= 1500 or (current and current.ftp is not None and ftp <= current.ftp):
+        return None
+
+    # Date the estimate from the effort when it can apply without replacing a more recent entry.
+    effective_on = min(day, today)
+    if current and current.effective_on > effective_on:
+        effective_on = today
+    values = {attr: getattr(current, attr) for attr in ATHLETE_VALUES} if current else {}
+    note = f"FTP automático · 20 min {'medidos' if measured else 'estimados'}"
+    if current and current.effective_on == effective_on and current.note and not current.note.startswith("FTP automático"):
+        note = current.note
+    AthleteMetricsHistory.objects.update_or_create(athlete_id=1, effective_on=effective_on,
+                                                  defaults={**values, "ftp": ftp, "note": note})
+    return ftp, effective_on
 
 
 def fit_path(sha: str) -> Path:
@@ -118,9 +143,10 @@ def process_job(job: ProcessingJob) -> None:
     try:
         recording = read_fit(fit_path(activity.source.sha256))
         started = datetime.fromtimestamp(min(row["timestamp"] for row in recording.records), timezone.utc)
+        day = local_day(started)
         historic = activity.latest.snapshot if activity.latest_id else None
         athlete = (historic["athlete"] if historic and not job.options.get("refresh_athlete")
-                   else athlete_snapshot(local_day(started)))
+                   else athlete_snapshot(day))
         config_id = job.options.get("configuration_id", activity.configuration_id)
         configuration = BicycleConfiguration.objects.get(pk=config_id)
         physical = dict(historic["physical"]) if historic else {}
@@ -150,11 +176,15 @@ def process_job(job: ProcessingJob) -> None:
         finally:
             temporary.unlink(missing_ok=True)
         written = archive
-        snapshot = parameters(p, geometry, athlete)
-        snapshot["configuration_id"] = configuration.pk
-        snapshot["sessions"] = recording.sessions
-        snapshot["events"] = recording.events
         with transaction.atomic():
+            raised = raise_ftp_from_activity(day, metrics) if not activity.latest_id else None
+            if raised and raised[1] <= day and raised[0] > (athlete.get("ftp") or 0):
+                ftp, effective_on = raised
+                athlete = {**athlete, "ftp": ftp, "effective_on": effective_on.isoformat()}
+                metrics.update(training_intensity(metrics["np_w"], metrics["measured_s"] + metrics["estimated_s"], athlete))
+                metrics.update(recorded_zone_times(data, zone_boundaries(athlete)))
+            snapshot = {**parameters(p, geometry, athlete), "configuration_id": configuration.pk,
+                        "sessions": recording.sessions, "events": recording.events}
             version = AnalysisVersion.objects.create(activity=activity, engine=VERSION, snapshot=snapshot,
                                                       metrics=metrics, quality=quality, storage_key=key)
             RouteSegment.objects.bulk_create([

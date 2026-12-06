@@ -122,13 +122,16 @@ La serie regular de 1 s integra el trabajo de la señal original en cada
 segundo y reinicia las ventanas en huecos. NP exige al menos 120 s y 80 %
 de cobertura; TSS comparte esta condición. La razón NP/FTP se eleva al
 cuadrado en el TSS, por lo que los errores en ambas entradas se amplifican. La potencia medida y la estimada
-tienen curvas históricas separadas. El FTP orientativo se presenta para
-revisión manual. Se exige un esfuerzo de 20 min antes de calcular
-desacoplamiento y solo se interpreta con cobertura suficiente y un coeficiente
+tienen curvas históricas separadas. Una nueva importación actualiza el FTP
+si su mejor esfuerzo continuo de 20 min, multiplicado por el factor
+configurado, supera el FTP vigente. Se prioriza la potencia medida y se usa
+la estimada si falta un esfuerzo medido completo. Se exige un esfuerzo de
+20 min antes de calcular desacoplamiento y solo se interpreta con cobertura suficiente y un coeficiente
 de variación de potencia bajo. CP requiere al menos tres pruebas cercanas al
 máximo entre 2 y 20 min, con duraciones suficientemente diferentes.
 
-Las zonas de potencia usan límites del 55, 75, 90, 105, 120 y 150 % del FTP.
+Las zonas de potencia usan límites configurables, inicialmente del 55, 75,
+90, 105, 120 y 150 % del FTP.
 Z7 es una etiqueta operativa. Las zonas cardíacas usan porcentajes
 configurables de FC máxima, FC de reserva o FC de umbral. TRIMP requiere
 FC máxima, de reposo y al menos 80 % de cobertura. Sus coeficientes iniciales

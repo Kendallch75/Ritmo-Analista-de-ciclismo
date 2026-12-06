@@ -5,25 +5,26 @@ import { Area, AreaChart, Brush, CartesianGrid, Legend, Line, LineChart, Referen
 import { api, climbLabels, confidence, day, duration, fmt, numeric, scaled, send, sources,
   type Activity, type Analysis, type Climb, type Metrics, type Records } from './api'
 import { ClimbTable } from './climbs'
-import { Heading, ZoneChart } from './dashboard'
+import { Heading } from './dashboard'
 import { chartAxis, chartColors, chartCursor, chartGrid, chartTooltip } from './chart-theme'
 import { Reanalysis, rideContext, rideContextLabels } from './reanalysis'
 import { Card, Empty, ErrorBox, FormField, Loading, useData } from './ui'
+import { ZoneCard } from './zones'
 
 const RouteMap = lazy(() => import('./route-map').then(module => ({ default: module.RouteMap })))
 
 const noClimbs: Climb[] = []
 const summaryFields: [string, string, (input: unknown) => string][] = [
-  ['distance_m', 'Distancia', v => scaled(v, 1000, 2, 'km')], ['duration_s', 'Duración', duration],
+  ['distance_m', 'Distancia', v => scaled(v, 1000, 0, 'km')], ['duration_s', 'Duración', duration],
   ['moving_s', 'En movimiento', duration], ['ascent_m', 'Desnivel positivo', v => fmt(v, 0, 'm')],
-  ['descent_m', 'Desnivel negativo', v => fmt(v, 0, 'm')], ['mean_speed_mps', 'Velocidad media', v => scaled(v, 1 / 3.6, 1, 'km/h')],
-  ['max_speed_mps', 'Velocidad máxima', v => scaled(v, 1 / 3.6, 1, 'km/h')], ['hr_mean', 'Pulso medio', v => fmt(v, 0, 'lpm')],
+  ['descent_m', 'Desnivel negativo', v => fmt(v, 0, 'm')], ['mean_speed_mps', 'Velocidad media', v => scaled(v, 1 / 3.6, 0, 'km/h')],
+  ['max_speed_mps', 'Velocidad máxima', v => scaled(v, 1 / 3.6, 0, 'km/h')], ['hr_mean', 'Pulso medio', v => fmt(v, 0, 'lpm')],
   ['hr_max', 'Pulso máximo', v => fmt(v, 0, 'lpm')], ['power_mean_w', 'Potencia media', v => fmt(v, 0, 'W')],
   ['power_moving_w', 'Potencia en movimiento', v => fmt(v, 0, 'W')], ['power_max_w', 'Potencia máxima', v => fmt(v, 0, 'W')],
   ['power_wkg', 'Potencia relativa', v => fmt(v, 2, 'W/kg')], ['np_w', 'Potencia normalizada', v => fmt(v, 0, 'W')],
-  ['if', 'Factor de intensidad', v => fmt(v, 2)], ['tss', 'TSS', v => fmt(v, 1)],
-  ['vi', 'Variabilidad', v => fmt(v, 2)], ['ef', 'Eficiencia aeróbica', v => fmt(v, 2)],
-  ['decoupling_pct', 'Desacoplamiento', v => fmt(v, 1, '%')], ['trimp', 'TRIMP', v => fmt(v, 1)],
+  ['if', 'Factor de intensidad', v => fmt(v, 0)], ['tss', 'TSS', v => fmt(v, 0)],
+  ['vi', 'Variabilidad', v => fmt(v, 0)], ['ef', 'Eficiencia aeróbica', v => fmt(v, 0)],
+  ['decoupling_pct', 'Desacoplamiento', v => fmt(v, 0, '%')], ['trimp', 'TRIMP', v => fmt(v, 0)],
   ['work_kj', 'Trabajo mecánico', v => fmt(v, 0, 'kJ')], ['kcal', 'Gasto metabólico estimado', v => fmt(v, 0, 'kcal')],
   ['active_kcal', 'Gasto activo estimado', v => fmt(v, 0, 'kcal')], ['kcal_per_hour', 'Gasto por hora', v => fmt(v, 0, 'kcal/h')],
   ['confidence', 'Confianza de potencia', confidence],
@@ -144,7 +145,7 @@ export function ActivityDetail({ id, initialClimb, revision, changed }: {
           <option value="">Última versión</option>{analyses.data?.map(row => <option key={row.id} value={row.id}>#{row.id} · {day(row.created_at)}</option>)}
         </select>}>
         {context !== 'solo' && <p className="footnote">{rideContextLabels[context]}
-          {drafting && ` · Reducción aerodinámica media ${fmt(reduction * 100, 1, '%')}`}</p>}
+          {drafting && ` · Reducción aerodinámica media ${fmt(reduction * 100, 0, '%')}`}</p>}
         <Summary metrics={metrics}/></Card>
       <div className="route-layout">
         <Card title="Recorrido"><Suspense fallback={<Loading/>}><RouteMap points={points} climbs={climbs.data ?? noClimbs} selected={selected} cursor={cursor}
@@ -157,16 +158,16 @@ export function ActivityDetail({ id, initialClimb, revision, changed }: {
               const row = climbs.data?.find(climb => point && climb.start_t <= point.t && climb.end_t >= point.t)
               if (row) choose(row)
             }}>
-            <CartesianGrid stroke={chartGrid} vertical={false}/><XAxis tick={chartAxis} dataKey="at" type="number" domain={['dataMin', 'dataMax']}/>
-            <YAxis tick={chartAxis} yAxisId="alt" domain={['auto', 'auto']}/><YAxis tick={chartAxis} yAxisId="grade" orientation="right" width={42}/>
-            <Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={at => fmt(Number(at), 2, 'km')} formatter={(value, key) => [fmt(value, 1, key === 'Pendiente' ? '%' : 'm'), key]}/>
+            <CartesianGrid stroke={chartGrid} vertical={false}/><XAxis tick={chartAxis} dataKey="at" type="number" domain={['dataMin', 'dataMax']} allowDecimals={false} tickFormatter={v => fmt(v)}/>
+            <YAxis tick={chartAxis} yAxisId="alt" domain={['auto', 'auto']} allowDecimals={false} tickFormatter={v => fmt(v)}/><YAxis tick={chartAxis} yAxisId="grade" orientation="right" width={42} allowDecimals={false} tickFormatter={v => fmt(v)}/>
+            <Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={at => fmt(Number(at), 0, 'km')} formatter={(value, key) => [fmt(value, 0, key === 'Pendiente' ? '%' : 'm'), key]}/>
             <Area yAxisId="alt" dataKey="elevation" name="Altitud" stroke={chartColors[0]} fill={chartColors[0]} fillOpacity={.18} isAnimationActive={false}/>
             <Area yAxisId="grade" dataKey="grade" name="Pendiente" stroke={chartColors[1]} fill="transparent" isAnimationActive={false}/>
             {climbs.data?.map(climb => <ReferenceArea key={climb.id} yAxisId="alt"
               x1={climb.start_m / 1000} x2={climb.end_m / 1000}
               fill={climb.id === selected?.id ? chartColors[0] : chartColors[1]}
               fillOpacity={climb.id === selected?.id ? .25 : .12} pointerEvents="none"/>)}
-            <Legend/><Brush dataKey="at" height={23} stroke={chartColors[1]} fill="var(--canvas)" travellerWidth={9} tickFormatter={v => fmt(Number(v), 1)}/>
+            <Legend/><Brush dataKey="at" height={23} stroke={chartColors[1]} fill="var(--canvas)" travellerWidth={9} tickFormatter={v => fmt(Number(v), 0)}/>
           </AreaChart></ResponsiveContainer> : <Empty icon={<Mountain size={21}/>}>No hay elevación utilizable.</Empty>}
         </Card>
       </div>
@@ -177,9 +178,9 @@ export function ActivityDetail({ id, initialClimb, revision, changed }: {
         {selected && <div className="climb-details">
           <h3>Subida {selected.number} <span className={`tag climb-category cat-${selected.category}`}>{climbLabels[selected.category]}</span></h3>
           <div className="stats-grid">
-            <div><span>Inicio y fin</span><strong>{scaled(selected.start_m, 1000, 2, 'km')} · {scaled(selected.end_m, 1000, 2, 'km')}</strong></div>
+            <div><span>Inicio y fin</span><strong>{scaled(selected.start_m, 1000, 0, 'km')} · {scaled(selected.end_m, 1000, 0, 'km')}</strong></div>
             <div><span>Altitud inicial y final</span><strong>{fmt(selected.alt_start_m, 0, 'm')} · {fmt(selected.alt_end_m, 0, 'm')}</strong></div>
-            <div><span>Pendiente máxima</span><strong>{fmt(selected.max_grade_pct, 1, '%')}</strong></div>
+            <div><span>Pendiente máxima</span><strong>{fmt(selected.max_grade_pct, 0, '%')}</strong></div>
             <div><span>Potencia media</span><strong>{fmt(selected.power_mean_w, 0, 'W')}</strong></div>
             <div><span>VAM</span><strong>{fmt(selected.vam_mh, 0, 'm/h')}</strong></div>
             <div><span>Gasto estimado</span><strong>{fmt(selected.kcal, 0, 'kcal')}</strong></div>
@@ -195,7 +196,7 @@ export function ActivityDetail({ id, initialClimb, revision, changed }: {
           onMouseMove={event => { const value = temporal[Number(event.activeTooltipIndex)]; if (value) setCursor(value.t) }}
           onMouseLeave={() => setCursor(null)}>
           <CartesianGrid vertical={false} stroke={chartGrid}/><XAxis tick={chartAxis} dataKey="at" type="number" domain={['dataMin', 'dataMax']} tickFormatter={value => duration(Number(value))}/>
-          <YAxis tick={chartAxis}/><Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={value => duration(Number(value))}/><Legend/>
+          <YAxis tick={chartAxis} allowDecimals={false} tickFormatter={v => fmt(v)}/><Tooltip contentStyle={chartTooltip} cursor={chartCursor} labelFormatter={value => duration(Number(value))} formatter={value => fmt(value)}/><Legend/>
           {lines.map(([key, label, color]) => <Line key={key} dataKey={key} name={label} stroke={color} dot={false}
             strokeWidth={2} isAnimationActive={false}/>)}
           {selected && <ReferenceArea x1={selected.start_t - earliest} x2={selected.end_t - earliest} fill={chartColors[1]} fillOpacity={.16}/>}
@@ -237,13 +238,13 @@ export function ActivityDetail({ id, initialClimb, revision, changed }: {
             <FormField label="RPE"><input type="number" min="0" max="10" step=".5" value={rpe} onChange={e => setRpe(e.target.value)}/></FormField>
             <div className="form-actions"><button className="button primary">Guardar RPE</button></div>
           </form>
-          {activity.rpe != null && <p className="footnote">sRPE · {fmt(activity.rpe * Number(metrics.timer_s) / 60, 1)}</p>}
+          {activity.rpe != null && <p className="footnote">sRPE · {fmt(activity.rpe * Number(metrics.timer_s) / 60, 0)}</p>}
         </Card>
       </div>
       <Card title="Mejores potencias por duraci\u00f3n"><Efforts metrics={metrics}/></Card>
       <div className="dash-lower">
-        <Card title="Zonas de potencia"><ZoneChart values={Array.isArray(metrics.power_zones_s) ? metrics.power_zones_s : undefined}/></Card>
-        <Card title="Zonas de frecuencia cardíaca"><ZoneChart values={Array.isArray(metrics.hr_zones_s) ? metrics.hr_zones_s : undefined}/></Card>
+        <ZoneCard kind="power" edges={analysis.data?.zone_edges.power} times={metrics.power_zones_s}/>
+        <ZoneCard kind="hr" edges={analysis.data?.zone_edges.hr} times={metrics.hr_zones_s}/>
       </div>
       <Card title="Calidad e incertidumbre">
         <div className="stats-grid">{Object.entries({ 'Muestras': 'samples', 'Duplicados temporales': 'duplicates',
@@ -257,13 +258,13 @@ export function ActivityDetail({ id, initialClimb, revision, changed }: {
         {metrics.uncertainty && Object.keys(metrics.uncertainty).length > 0 && <details><summary>Escenarios de sensibilidad</summary>
           <div className="compact-values">{Object.entries(metrics.uncertainty).map(([key, value]) => <div key={key}>
             <span>{key === 'work_kj' ? 'Escenarios de trabajo (kJ)' : key === 'kcal' ? 'Escenarios de gasto (kcal)' : key === 'active_kcal' ? 'Escenarios de gasto activo (kcal)' : 'Impacto en trabajo (kJ)'}</span>
-            <b>{Array.isArray(value) ? value.map(v => fmt(v, 1)).join(' / ') :
-              Object.entries(value).map(([name, n]) => `${name} ${fmt(n, 1)}`).join(' · ')}</b></div>)}</div></details>}
+            <b>{Array.isArray(value) ? value.map(v => fmt(v, 0)).join(' / ') :
+              Object.entries(value).map(([name, n]) => `${name} ${fmt(n, 0)}`).join(' · ')}</b></div>)}</div></details>}
       </Card>
       {!!laps.data?.length && <Card title="Vueltas FIT"><div className="table-wrap"><table><thead><tr>
         <th>Vuelta</th><th>Tiempo</th><th>Distancia</th><th>Potencia media FIT</th></tr></thead><tbody>
         {laps.data.map(lap => <tr key={lap.number}><td>{lap.number}</td><td>{duration(lap.data.total_timer_time)}</td>
-          <td>{scaled(lap.data.total_distance, 1000, 1, 'km')}</td><td>{fmt(lap.data.avg_power, 0, 'W')}</td></tr>)}
+          <td>{scaled(lap.data.total_distance, 1000, 0, 'km')}</td><td>{fmt(lap.data.avg_power, 0, 'W')}</td></tr>)}
       </tbody></table></div></Card>}
     </>}
     {reanalyze && <Reanalysis activity={activity} baseline={reanalysisBaseline} close={() => setReanalyze(false)} changed={() => {

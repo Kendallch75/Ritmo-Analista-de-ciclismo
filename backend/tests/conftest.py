@@ -5,9 +5,9 @@ from django.conf import settings
 from fitdecode.utils import compute_crc
 
 
-def sample_fit(*, cadence=False, power=False, heart=True, pause=False, irregular=False, length=240):
+def sample_fit(*, cadence=False, power=False, heart=True, pause=False, irregular=False, length=240,
+               start=1_080_000_000, watts=200):
     """Construye mensajes FIT binarios con CRC para probar importaciones."""
-    start = 1_080_000_000
 
     def definition(local, global_number, fields):
         return struct.pack("<BBBH", 0x40 | local, 0, 0, global_number) + bytes([len(fields)]) + bytes(
@@ -37,7 +37,7 @@ def sample_fit(*, cadence=False, power=False, heart=True, pause=False, irregular
         if cadence:
             data += bytes([83])
         if power:
-            data += struct.pack("<H", 0 if pause and 60 <= i < 90 else 200)
+            data += struct.pack("<H", 0 if pause and 60 <= i < 90 else watts)
     content = struct.pack("<BBHI4s", 12, 0x20, 100, len(data), b".FIT") + data
     return content + struct.pack("<H", compute_crc(content))
 

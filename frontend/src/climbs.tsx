@@ -32,7 +32,7 @@ export function ClimbTable({ rows, selected, choose }: { rows: Climb[]; selected
       <td>{choose ? <button className="text-link" aria-pressed={row.id === selected} onClick={() => choose(row)}>Subida {row.number}</button> :
         <a className="table-link" href={`#actividades/${row.activity_id}/${row.id}`}>{row.activity_title} · Subida {row.number}</a>}</td>
       <td><span className={`tag climb-category cat-${row.category}`}>{climbLabels[row.category]}</span></td>
-      <td>{scaled(row.start_m, 1000, 2)}</td><td>{scaled(row.length_m, 1000, 2, 'km')}</td>
-      <td>{fmt(row.grade_pct, 1, '%')}</td><td>{fmt(row.ascent_m, 0, 'm')}</td><td>{duration(row.duration_s)}</td>
+      <td>{scaled(row.start_m, 1000, 0)}</td><td>{scaled(row.length_m, 1000, 0, 'km')}</td>
+      <td>{fmt(row.grade_pct, 0, '%')}</td><td>{fmt(row.ascent_m, 0, 'm')}</td><td>{duration(row.duration_s)}</td>
     </tr>)}</tbody></table></div>
 }

@@ -5,8 +5,8 @@ import numpy as np
 from .cleaning import Timeline, clean
 from .fit import FitActivity
 from .geography import Geometry, profile
-from .performance import (POWER_ZONES, decoupling, maximum, regular_runs,
-                          weight_mean, window_stats, zones)
+from .performance import (decoupling, maximum, regular_runs, weight_mean,
+                          window_stats, zone_boundaries, zones)
 from .physics import Parameters, estimate, sensitivity
 
 VERSION = "1.1.0"
@@ -32,9 +32,6 @@ def summary(t, distance, speed, hr, valid, paused, moving, series,
     npower, curve = window_stats(regular_runs(t, power, recording > 0, start, stop))
     if coverage < .8:
         npower = None
-    ftp = athlete.get("ftp")
-    intensity = npower / ftp if npower is not None and ftp else None
-    tss = 100 * (measured_s + modeled_s) / 3600 * intensity**2 if intensity is not None else None
     energy_j = float(np.dot(power[good], recording[good])) if np.any(good) else None
     kcal = active_kcal = None
     if energy_j is not None and p.energy_model == "gross":
@@ -51,14 +48,6 @@ def summary(t, distance, speed, hr, valid, paused, moving, series,
         relative_hr = np.clip((hr[has_hr] - rest) / (max_hr - rest), 0, 1)
         a, b = athlete.get("trimp_a", .64), athlete.get("trimp_b", 1.92)
         trimp = float(np.dot(recording[has_hr] / 60, a * relative_hr * np.exp(b * relative_hr)))
-    threshold_mode = athlete.get("hr_zone_mode", "max")
-    hr_threshold = athlete.get("hr_threshold") if threshold_mode == "threshold" else max_hr
-    base = rest if threshold_mode == "reserve" else 0
-    hr_zones = None
-    if hr_threshold and base is not None and hr_threshold > base and np.any(has_hr):
-        boundaries = tuple(base + (hr_threshold - base) * z
-                           for z in athlete.get("hr_zone_edges", [.60, .70, .80, .90]))
-        hr_zones = zones(hr, recording, boundaries)
     distance_m = None
     if np.any(np.isfinite(distance)):
         if len(t) == 1:
@@ -76,7 +65,7 @@ def summary(t, distance, speed, hr, valid, paused, moving, series,
         "power_estimated_w": weight_mean(estimated, recording * ~np.isfinite(measured)),
         "power_wkg": power_mean / p.body_kg if power_mean is not None else None,
         "power_source": source, "power_coverage": coverage, "measured_s": measured_s,
-        "estimated_s": modeled_s, "np_w": npower, "if": intensity, "tss": tss,
+        "estimated_s": modeled_s, "np_w": npower,
         "vi": npower / power_mean if npower is not None and power_mean else None,
         "ef": npower / hr_mean if npower is not None and hr_mean else None,
         "decoupling_pct": decoupling(power, hr, recording, begin, end, start, stop),
@@ -84,10 +73,30 @@ def summary(t, distance, speed, hr, valid, paused, moving, series,
         "kcal": kcal, "active_kcal": active_kcal,
         "kcal_per_hour": kcal * 3600 / timer_s if kcal is not None and timer_s else None,
         "power_curve": curve, "confidence": confidence,
-        "power_zones_s": zones(power, recording, tuple(z * ftp for z in POWER_ZONES)) if ftp and source else None,
-        "hr_zones_s": hr_zones,
+        **training_intensity(npower, float(measured_s + modeled_s), athlete),
+        **zone_times(power, hr, recording, zone_boundaries(athlete)),
         "coasting_inferred_s": float(recording[series["coasting"] & ~series["recorded_coasting"]].sum()),
     }
+
+
+def training_intensity(npower: float | None, power_s: float, athlete: dict) -> dict:
+    ftp = athlete.get("ftp")
+    intensity = npower / ftp if npower is not None and ftp else None
+    return {"if": intensity, "tss": 100 * power_s / 3600 * intensity**2 if intensity is not None else None}
+
+
+def zone_times(power, hr, recording, boundaries: dict) -> dict:
+    result = {}
+    for name, values in (("power", power), ("hr", hr)):
+        edges = boundaries[name]
+        durations = zones(values, recording, edges) if edges else None
+        result[f"{name}_zones_s"] = durations if durations and any(durations) else None
+    return result
+
+
+def recorded_zone_times(data: dict, boundaries: dict) -> dict:
+    recording = np.diff(data["t"]) * (data["valid"] & ~data["paused"])
+    return zone_times(data["power"], data["hr_i"], recording, boundaries)
 
 
 def analyze(activity: FitActivity, p: Parameters, options: Geometry, athlete: dict) -> tuple:
