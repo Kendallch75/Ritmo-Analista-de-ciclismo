@@ -11,7 +11,7 @@ from engine.geography import Geometry, profile
 from engine.load_calibration import fit_load_conversion
 from engine.performance import critical_power, curve_ftp_proxy, regular_runs, window_stats
 from engine.physics import Parameters, air_density, components
-from engine.training import daily_series, monotony, recommendation
+from engine.training import daily_series, monotony
 
 from conftest import sample_fit
 
@@ -180,7 +180,6 @@ def test_training_dates_and_monotony():
     assert repeated[-1]["atl"] == pytest.approx(50 * (1 - (6 / 7)**42))
     assert monotony([50] * 7) == {"monotony": None, "strain": None}
     assert monotony([10, 20, 30])["strain"] > 0
-    assert recommendation(rows, [], {"illness": True}, [], "tss_estimated", [-30, -15, -5, 5, 25])["title"] == "Descanso"
 
 
 def test_critical_power_sufficient_distinct_efforts():

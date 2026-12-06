@@ -19,18 +19,15 @@ solo en loopback en el modo de inicio local.
 | `activities/{id}/versions/` | GET historial y POST de recálculo, también mediante `reanalyze/` |
 | `activities/{id}/records/` | Series con parámetros `version`, `limit`, `start` y `end` en segundos Unix |
 | `activities/{id}/interval/` | Estadísticas con `domain=time\|distance`, valores `start` y `end` en segundos Unix o metros |
-| `activities/compare/`, `segments/compare/` | Comparar dos elementos mediante dos parámetros `id` |
-| `activities/compare-periods/` | Compara volumen y mejores esfuerzos de dos intervalos con `a_start`, `a_end`, `b_start` y `b_end` |
 | `segments/` | Listado paginado de segmentos actuales con filtro `type` |
 | `activities/{id}/climbs/` | Subidas de una actividad y sus métricas, con opción `version` |
-| `climbs/`, `climbs/compare/` | Listado con filtro `category` y comparación por dos parámetros `id` |
+| `climbs/` | Listado con filtro `category` |
 | `performance/ftp/`, `performance/power-curve/` | FTP, historial y curvas con filtros `start` y `end` |
 | `performance/critical-power/` | POST con `efforts` y campos `duration_s` y `watts` |
 | `training/dashboard/`, `training/load/`, `training/fitness/`, `training/fatigue/`, `training/form/` | Carga y resumen, con selección de `method` |
-| `training/readiness/`, `training/recommendations/` | Indicador experimental y recomendación diaria |
+| `training/readiness/` | Indicador experimental de disponibilidad |
 | `training/recovery/`, `training/calendar/` | GET y POST para recuperación, calendario, descanso y planificación |
 | `training/load-conversion/` | Conversión experimental con parámetros `source` y `target`, ajustada a sesiones coincidentes |
-| `training/simulation/` | POST con fechas, duración del pronóstico, escenarios y sesiones planificadas |
 | `calibration/` | GET historial y POST de calibración con grupos de actividades separados |
 | `settings/` | GET y PATCH de preferencias |
 

@@ -11,11 +11,6 @@ const geometry: Record<string, [string, number]> = { step_m: ['Paso (m)', 10], b
   after_m: ['Ventana posterior (m)', 50], change_pp: ['Cambio importante (pp)', 3], flat_pct: ['Umbral de llano (%)', 1.5],
   persistence_m: ['Persistencia (m)', 50], min_segment_m: ['Segmento mínimo (m)', 100],
   max_interpolation_m: ['Hueco máximo (m)', 150], hysteresis_pp: ['Histéresis (pp)', .4] }
-const ruleLabels = { short_sleep_hours: 'Umbral de sueño (h)', high_fatigue: 'Fatiga elevada (0–10)', hard_if: 'IF exigente',
-  hard_sessions: 'Sesiones exigentes en tres días', streak_days: 'Días consecutivos de alerta',
-  known_days: 'Días mínimos con carga en una semana', readiness_min: 'Disponibilidad mínima para calidad' }
-const qualityFocus = { endurance: 'Resistencia en Z2', tempo: 'Tempo', sweetspot: 'Sweet Spot',
-  threshold: 'Umbral', vo2max: 'VO₂ máx.', race: 'Preparación para competición' }
 const readinessLabels: Record<string, string> = { sleep_hours: 'Sueño', hrv: 'HRV', resting_hr: 'FC en reposo',
   soreness: 'Molestia muscular', fatigue: 'Fatiga subjetiva', rpe: 'RPE reciente', balance: 'Balance de carga', recent_load: 'Carga reciente' }
 
@@ -55,9 +50,7 @@ export function Profile({ revision, changed, showZones = false }: Props & { show
         options.tsb_thresholds = String(entries.tsb_thresholds).split(',').map(value => Number(value.trim()))
         options.geometry = Object.fromEntries(Object.keys(geometry).map(key => [key, Number(entries[key])]))
         options.readiness_weights = Object.fromEntries(Object.keys(readinessLabels).map(key => [key, Number(entries[key])]))
-        options.recommendation_rules = { quality_focus: entries.quality_focus,
-          ...Object.fromEntries(Object.keys(ruleLabels).map(key => [key, Number(entries[key])])) }
-        for (const key of [...Object.keys(geometry), ...Object.keys(readinessLabels), ...Object.keys(ruleLabels), 'quality_focus']) delete options[key]
+        for (const key of [...Object.keys(geometry), ...Object.keys(readinessLabels)]) delete options[key]
         await send('settings/', options, 'PATCH')
       }
       setSaved(section); changed()
@@ -144,12 +137,6 @@ export function Profile({ revision, changed, showZones = false }: Props & { show
         <details><summary>Pesos de disponibilidad experimental</summary><div className="form-grid">
           {Object.entries(readinessLabels).map(([key, label]) => <FormField label={label} key={key}>
             <input required type="number" min="0" max="10" name={key} step=".1" defaultValue={String((settings.data?.readiness_weights as Dict)?.[key] ?? 1)}/></FormField>)}
-        </div></details>
-        <details><summary>Reglas de recomendación</summary><div className="form-grid">
-          {Object.entries(ruleLabels).map(([key, label]) => <FormField label={label} key={key}>
-            <input required type="number" name={key} step="any" defaultValue={String((settings.data?.recommendation_rules as Dict)?.[key] ?? '')}/></FormField>)}
-          <FormField label="Sesión preferida con recuperación suficiente"><select name="quality_focus" defaultValue={String((settings.data.recommendation_rules as Dict)?.quality_focus ?? 'endurance')}>
-            {Object.entries(qualityFocus).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></FormField>
         </div></details>
         {footer('options', 'Guardar preferencias')}
       </form>}

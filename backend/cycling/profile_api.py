@@ -39,7 +39,7 @@ def settings_view(request):
         form.is_valid(raise_exception=True)
         row, _ = ApplicationSettings.objects.get_or_create(pk=1)
         values = dict(form.validated_data)
-        for group in ("geometry", "readiness_weights", "recommendation_rules"):
+        for group in ("geometry", "readiness_weights"):
             if group in values:
                 values[group] = {**app_options()[group], **values[group]}
         row.values = {**row.values, **values}

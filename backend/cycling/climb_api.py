@@ -1,8 +1,6 @@
 from itertools import groupby
 
 from django.db.models import F
-from django.shortcuts import get_object_or_404
-from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -53,21 +51,3 @@ def climb_list(request):
                        if not category or climb["category"] == category)
     pager = PageNumberPagination()
     return pager.get_paginated_response(pager.paginate_queryset(results, request))
-
-
-@api_view(["GET"])
-def climb_compare(request):
-    identifiers = request.query_params.getlist("id")
-    if len(identifiers) != 2 or identifiers[0] == identifiers[1] or not all(key.isdigit() for key in identifiers):
-        raise serializers.ValidationError("Selecciona dos subidas diferentes.")
-    results = []
-    for key in identifiers:
-        anchor = get_object_or_404(RouteSegment.objects.select_related("analysis__activity"), pk=key)
-        version = anchor.analysis
-        matches = [climb for climb in version_climbs(version) if climb["id"] == anchor.id]
-        if not matches:
-            raise serializers.ValidationError("La subida seleccionada no está disponible.")
-        climb = climb_metrics(version, matches)[0]
-        results.append({**climb, "title": f"{version.activity.title} · Subida {climb['number']}",
-                        "distance_m": climb["length_m"], "snapshot": version.snapshot})
-    return Response(results)

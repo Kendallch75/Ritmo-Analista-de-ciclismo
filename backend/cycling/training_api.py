@@ -2,7 +2,6 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, serializers
 from rest_framework.decorators import api_view
@@ -14,10 +13,10 @@ from engine.fit import read_fit
 from engine.load_calibration import fit_load_conversion
 from engine.performance import critical_power, curve_ftp_proxy, zone_boundaries
 from engine.physics import Parameters
-from engine.training import METHODS, daily_series, load_values, monotony, recommendation, recovery_score
+from engine.training import METHODS, daily_series, load_values, monotony, recovery_score
 
-from .models import Activity, AthleteMetricsHistory, PlannedWorkout, PowerCalibration, RecoveryRecord, RouteSegment
-from .serializers import PlanSerializer, RecoverySerializer, SimulationSerializer
+from .models import Activity, AthleteMetricsHistory, PlannedWorkout, PowerCalibration, RecoveryRecord
+from .serializers import PlanSerializer, RecoverySerializer
 from .services import app_options, athlete_snapshot, fit_path, read_arrays, training_table
 
 
@@ -61,23 +60,15 @@ def training(request, section):
     method = method_for(request)
     options = app_options()
     series, activities = training_table(method, today, today - timedelta(days=89))
-    active = [a for a in activities if a["date"] >= (today - timedelta(days=13)).isoformat()]
-    last_three = [a for a in active if a["date"] >= (today - timedelta(days=2)).isoformat()]
+    last_three = [a for a in activities if a["date"] >= (today - timedelta(days=2)).isoformat()]
     wellness = list(RecoveryRecord.objects.filter(day__range=(today - timedelta(days=35), today))
                     .order_by("-day").values())
     record = next((r for r in wellness if r["day"] == today), {})
     baseline = [r for r in wellness if r["day"] != today]
     readiness = recovery_score(record, baseline, last_three[-1] if last_three else {}, series[-1],
                                options["readiness_weights"])
-    start_24h = timezone.now() - timedelta(hours=24)
-    recent_24h = [a for a in active if a["started_at"] + timedelta(seconds=a["duration_s"]) >= start_24h]
-    load_24h = sum(a["load"] for a in recent_24h) if recent_24h and all(a["load"] is not None for a in recent_24h) else None
-    advice = recommendation(series, active, record, baseline, method, options["tsb_thresholds"], load_24h,
-                            options["recommendation_rules"], readiness)
     if section == "readiness":
         return Response(readiness)
-    if section == "recommendations":
-        return Response(advice)
     if section == "load":
         return Response({"method": method, "daily": series[-3650:]})
     if section in {"fitness", "fatigue", "form"}:
@@ -116,7 +107,7 @@ def training(request, section):
     week.update(monotony([r["load"] for r in weekly_daily] if len(weekly_daily) == 7 else []))
     return Response({"today": today, "method": method, "profile": profile, "zone_edges": boundaries,
                      "latest": series[-1], "series": series[-180:], "readiness": readiness,
-                     "recommendation": advice, "week": week,
+                     "week": week,
                      "weeks": [{"date": k, **v} for k, v in sorted(by_week.items())],
                      "months": [{"date": k, **v} for k, v in sorted(by_month.items())],
                      "recent": [{k: a[k] for k in ("id", "title", "date", "distance_m",
@@ -184,51 +175,6 @@ class PlanDetail(generics.DestroyAPIView):
     queryset = PlannedWorkout.objects.all()
 
 
-@api_view(["POST"])
-def simulation(request):
-    form = SimulationSerializer(data=request.data)
-    form.is_valid(raise_exception=True)
-    values = form.validated_data
-    today = timezone.localdate()
-    start = values.get("start", today)
-    if start < today or (start - today).days > 730:
-        raise serializers.ValidationError("Selecciona una fecha entre hoy y los siguientes dos años.")
-    length = int(values["days"])
-    dates = [start + timedelta(days=i) for i in range(length)]
-    options = app_options()
-    method = method_for(request)
-    if not method.startswith("tss"):
-        raise serializers.ValidationError("La simulación de TSS requiere seleccionar una serie TSS.")
-    history, _ = training_table(method, min(today, start - timedelta(days=1)))
-    previous = history[-1]
-    initial = (previous["ctl"] or 0, previous["atl"] or 0)
-    scenario_loads = {
-        "rest": [0], "recovery": [18, 0], "endurance": [52, 0, 38, 0, 45, 60, 0],
-        "intense": [85, 0, 35, 0, 95, 25, 0], "deload": [28, 0, 20, 0, 30, 35, 0],
-        "race": [35, 0, 25, 0, 15, 0, 105],
-    }
-    custom = defaultdict(float)
-    for item in values.get("workouts", []):
-        if not start <= item["day"] <= dates[-1]:
-            raise serializers.ValidationError("La fecha de cada sesión debe quedar dentro del horizonte simulado.")
-        if item.get("load") is not None:
-            custom[item["day"]] += item["load"]
-        elif item["kind"] == "workout":
-            raise serializers.ValidationError("Define una carga o una duración con IF (o NP y FTP disponible).")
-    result = {}
-    for scenario in values.get("scenarios", [*scenario_loads, "custom"]):
-        pattern = scenario_loads.get(scenario, [0])
-        amounts = dict(custom) if scenario == "custom" else {d: pattern[i % len(pattern)]
-                                                            for i, d in enumerate(dates)}
-        if scenario == "race":
-            amounts = {d: [35, 0, 25, 0, 15, 0, 105][i - max(0, length - 7)]
-                       if i >= max(0, length - 7) and d != dates[-1] else 105 if d == dates[-1] else 40
-                       for i, d in enumerate(dates)}
-        result[scenario] = daily_series(start, dates[-1], amounts, set(dates) - amounts.keys(),
-                                        options["ctl_days"], options["atl_days"], initial)
-    return Response({"assumed_initial": previous["ctl"] is None, "method": method, "scenarios": result})
-
-
 @api_view(["GET"])
 def performance(request, section):
     today = timezone.localdate()
@@ -291,54 +237,6 @@ def compute_cp(request):
     if result is None:
         raise serializers.ValidationError("Se requieren esfuerzos máximos de duraciones variadas y un ajuste identificable.")
     return Response(result)
-
-
-@api_view(["GET"])
-def compare(request, kind):
-    keys = request.query_params.getlist("id")
-    if len(keys) != 2 or keys[0] == keys[1] or not all(k.isdigit() for k in keys):
-        raise serializers.ValidationError("Selecciona dos elementos diferentes.")
-    values = []
-    for key in keys:
-        if kind == "segments":
-            segment = get_object_or_404(RouteSegment.objects.select_related("analysis__activity"), pk=key)
-            values.append({"title": f"{segment.analysis.activity.title} · {segment.number}",
-                           "snapshot": segment.analysis.snapshot, **segment.metrics})
-        else:
-            ride = get_object_or_404(Activity.objects.select_related("latest"), pk=key, latest__isnull=False)
-            values.append({"id": ride.pk, "title": ride.title, "snapshot": ride.latest.snapshot, **ride.latest.metrics})
-    return Response(values)
-
-
-@api_view(["GET"])
-def compare_periods(request):
-    results = []
-    for prefix in ("a", "b"):
-        start, stop = (parse_day(request.query_params.get(f"{prefix}_{suffix}")) for suffix in ("start", "end"))
-        if start > stop:
-            raise serializers.ValidationError("Cada fecha inicial debe preceder a la final.")
-        activities = Activity.objects.filter(latest__isnull=False, started_at__date__range=(start, stop)).select_related("latest")
-        reports = [item.latest for item in activities]
-        result = {"title": f"{start:%d/%m/%Y} a {stop:%d/%m/%Y}", "sessions": len(reports),
-                  "snapshot": {"athlete": {}, "physical": {}}}
-        for key in ("duration_s", "moving_s", "distance_m", "ascent_m", "work_kj", "kcal"):
-            values = [row.metrics[key] for row in reports if row.metrics.get(key) is not None]
-            result[key] = sum(values) if values else None
-        for key, duration_key in (("hr_mean", "timer_s"), ("mean_speed_mps", "moving_s"),
-                                  ("power_mean_w", "timer_s"), ("power_wkg", "timer_s")):
-            recorded = [(row.metrics[key], row.metrics.get(duration_key) or 0)
-                        for row in reports if row.metrics.get(key) is not None]
-            duration = sum(seconds for _, seconds in recorded)
-            result[key] = sum(value * seconds for value, seconds in recorded) / duration if duration else None
-        for key in ("body_kg", "headwind_mps", "ambient_c"):
-            values = [row.snapshot["physical"][key] for row in reports if row.snapshot["physical"].get(key) is not None]
-            result[key] = sum(values) / len(values) if values else None
-        for source in ("measured", "estimated"):
-            for seconds in (5, 30, 60, 300, 1200):
-                candidates = [row.metrics.get(source + "_curve", {}).get(str(seconds)) for row in reports]
-                result[f"{source}_{seconds}"] = max((value for value in candidates if value is not None), default=None)
-        results.append(result)
-    return Response(results)
 
 
 class CalibrationForm(serializers.Serializer):

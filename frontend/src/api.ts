@@ -18,7 +18,6 @@ export type DashboardData = {
   today: string; method: string; profile: Dict; latest: LoadPoint; series: LoadPoint[];
   zone_edges: ZoneEdges;
   readiness: { score: number | null; coverage: number; signals: string[] };
-  recommendation: { title: string; reasons: string[]; state: string | null };
   week: Metrics; weeks: (Metrics & { date: string })[]; months: (Metrics & { date: string })[];
   recent: (Metrics & { id: number; title: string; date: string })[]
 }

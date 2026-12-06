@@ -109,23 +109,8 @@ svg { flex: none; }
 .tone-neutral { background: var(--surface-raised); color: var(--text); }
 .metric-tile > strong { line-height: 1.1; font-size: 1.9rem; font-weight: 760; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
 .metric-tile > small { color: var(--muted); font-size: .79rem; }
-.dashboard-middle { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); gap: 17px; }
 .dash-lower, .route-layout, .bike-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
-.today-card {
-  display: flex; flex-direction: column; align-items: flex-start; color: var(--text); gap: 14px; overflow: hidden;
-  border-color: color-mix(in srgb, var(--accent-blue) 35%, var(--line));
-  background: radial-gradient(ellipse at 105% 0%, var(--blue-surface), transparent 70%), var(--surface);
-  padding: 21px;
-}
-.today-card .card-head { width: 100%; align-items: center; margin-bottom: 0; }
-.today-card .card-head h2 { font-size: .92rem; letter-spacing: normal; }
-.recommend-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
-  color: var(--accent-blue); background: var(--blue-surface); }
-.today-card h3 { font-size: clamp(1.5rem, 2.7vw, 2.17rem); line-height: 1.08; font-weight: 740; max-width: 12ch; }
-.today-card ul, .reason-list { display: grid; gap: 6px; padding-inline-start: 19px; margin: 0; list-style: disc; }
-.today-card ul { color: var(--muted); font-size: .89rem; }
-.recommend-link { display: flex; align-items: center; gap: 7px; color: var(--accent-green); font-size: .88rem; font-weight: 660; margin-top: auto; padding-top: 6px; }
-.recommend-link:hover, .text-link:hover, .table-link:hover { color: var(--hover-text); text-decoration: underline; text-decoration-color: var(--hover); }
+.text-link:hover, .table-link:hover { color: var(--hover-text); text-decoration: underline; text-decoration-color: var(--hover); }
 .button {
   display: inline-flex; min-height: 39px; align-items: center; justify-content: center; gap: 8px;
   border-radius: 9px; border: 1px solid transparent; padding: 7px 13px; font-size: .88rem; font-weight: 670; white-space: nowrap;
@@ -260,7 +245,6 @@ summary:hover { color: var(--hover-text); }
 .calendar-event small, .calendar-note { display: block; font-size: .69rem; }
 .calendar-note { color: var(--muted); }
 .saved-plan { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.scenario-row { border-top: 1px solid var(--line); padding-top: 10px; align-items: end; }
 .dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 14px; background: #000000B8; }
 .dialog { width: min(100%, 660px); max-height: calc(100vh - 28px); overflow: auto; overscroll-behavior: contain; }
 .drop-zone { margin: 15px 0; display: grid; justify-items: center; gap: 7px; border: 1px dashed var(--accent-green); border-radius: 12px;
@@ -295,9 +279,7 @@ summary:hover { color: var(--hover-text); }
   .metric-tile .card-head h2 { font-size: .82rem; }
   .metric-tile .metric-icon { width: 26px; height: 26px; }
   .metric-tile > strong { font-size: 1.55rem; }
-  .dashboard-middle, .dash-lower, .route-layout, .bike-grid { grid-template-columns: 1fr; gap: 13px; }
-  .today-card h3 { max-width: none; }
-  .today-card { min-height: 185px; }
+  .dash-lower, .route-layout, .bike-grid { grid-template-columns: 1fr; gap: 13px; }
   .recent-list .tag { display: none; }
 }
 @media (prefers-reduced-motion) { *, *::before, *::after { transition: none !important; } }

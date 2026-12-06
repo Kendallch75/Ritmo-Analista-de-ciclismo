@@ -16,7 +16,7 @@ from engine.fit import read_fit
 from engine.geography import Geometry
 from engine.performance import HR_ZONES, POWER_ZONES, zone_boundaries
 from engine.physics import Parameters
-from engine.training import DEFAULT_TSB, RULES, daily_series, load_values
+from engine.training import DEFAULT_TSB, daily_series, load_values
 
 from .models import (Activity, ActivityFile, ActivityLap, AnalysisVersion, ApplicationSettings,
                      Athlete, AthleteMetricsHistory, Bicycle, BicycleConfiguration,
@@ -26,7 +26,7 @@ LOGGER = logging.getLogger(__name__)
 FILE_LIMIT = 64 * 1024 * 1024
 ATHLETE_VALUES = ("body_kg", "efficiency", "ftp", "hr_max", "hr_rest", "hr_threshold")
 DEFAULT_SETTINGS = {
-    "load_method": "tss_estimated", "recommendation_rules": RULES, "ctl_days": 42, "atl_days": 7, "map_tiles": False,
+    "load_method": "tss_estimated", "ctl_days": 42, "atl_days": 7, "map_tiles": False,
     "geometry": {}, "power_zone_edges": list(POWER_ZONES), "hr_zone_mode": "max", "hr_zone_edges": list(HR_ZONES),
     "trimp_a": .64, "trimp_b": 1.92, "ftp_factor": .95, "tsb_thresholds": DEFAULT_TSB,
     "readiness_weights": {"sleep_hours": 2, "hrv": 2, "resting_hr": 2, "soreness": 1,

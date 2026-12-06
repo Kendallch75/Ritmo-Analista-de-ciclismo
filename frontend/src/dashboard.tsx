@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { Activity, ArrowUpRight, Bike, CalendarDays, ChartNoAxesCombined, CircleHelp, Clock, Flag,
+import { Activity, ArrowUpRight, Bike, CalendarDays, ChartNoAxesCombined, CircleHelp, Clock,
   Gauge, HeartPulse, Mountain, Scale, Sparkles, Target, Zap } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer,
   Tooltip, XAxis, YAxis } from 'recharts'
@@ -100,23 +100,15 @@ export function Dashboard({ revision, importing, fitness = false }: {
           'Registro insuficiente' : 'Indicador experimental'} icon={<HeartPulse size={19}/>}
           explanation="Puntuación experimental de 0 a 100 basada en los datos disponibles de recuperación y carga de entrenamiento." />
       </div>
-      <div className="dashboard-middle">
-        <Card title="Evolución de la carga" description={`${methods[data.method]} · forma física, fatiga y balance`}
-          action={<div className="switches" aria-label="Período">
-            {[28, 42, 90].map(period => <button className={days === period ? 'active' : ''} key={period} onClick={() => setDays(period)}>{period} d</button>)}
-          </div>}>
-          <FitnessChart data={data} days={days} />
-          <div className="chart-legend">{[['Forma física', 0], ['Fatiga', 1], ['Balance', 2]].map(([label, shade]) =>
-            <span key={label}><i style={{ background: chartColors[Number(shade)] }}/>{label}</span>)}</div>
-          {!data.latest.initialized && <p className="footnote">Historial en inicialización. Los días sin datos se mantienen como desconocidos.</p>}
-        </Card>
-        <Card title="Recomendación de hoy" className="today-card" action={<span className="recommend-icon"><Flag size={20}/></span>}>
-          <h3>{data.recommendation.title}</h3>
-          <ul>{data.recommendation.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
-          {data.recommendation.state && <span className="tag">{data.recommendation.state}</span>}
-          <a href="#entrenamiento" className="recommend-link">Registrar recuperación <ArrowUpRight size={16}/></a>
-        </Card>
-      </div>
+      <Card title="Evolución de la carga" description={`${methods[data.method]} · forma física, fatiga y balance`}
+        action={<div className="switches" aria-label="Período">
+          {[28, 42, 90].map(period => <button className={days === period ? 'active' : ''} key={period} onClick={() => setDays(period)}>{period} d</button>)}
+        </div>}>
+        <FitnessChart data={data} days={days} />
+        <div className="chart-legend">{[['Forma física', 0], ['Fatiga', 1], ['Balance', 2]].map(([label, shade]) =>
+          <span key={label}><i style={{ background: chartColors[Number(shade)] }}/>{label}</span>)}</div>
+        {!data.latest.initialized && <p className="footnote">Historial en inicialización. Los días sin datos se mantienen como desconocidos.</p>}
+      </Card>
       <Card title="Esta semana" action={<a className="text-link" href="#calendario">Ver calendario <ArrowUpRight size={15}/></a>}>
         <div className="week-strip">
           {[

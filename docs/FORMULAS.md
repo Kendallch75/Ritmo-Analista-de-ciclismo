@@ -138,7 +138,7 @@ FC máxima, de reposo y al menos 80 % de cobertura. Sus coeficientes iniciales
 son 0,64 y 1,92. La aplicación integra la variante por intervalos, de manera
 que el promedio de la FC de sesión no oculta intensidades altas.
 
-## Forma y recomendaciones
+## Forma y disponibilidad
 
 `CTL_hoy = CTL_ayer + (carga − CTL_ayer)/τ_CTL`.
 ATL usa la misma ecuación con su propia constante. Los valores iniciales de
@@ -150,14 +150,11 @@ datos incompletos o desviación cero.
 La disponibilidad de 0 a 100 combina registros personales con puntuaciones
 configurables para sueño, HRV, frecuencia en reposo, fatiga, molestia muscular,
 RPE y carga. Usa como referencia personal los registros disponibles y solo
-muestra puntuación con al menos dos señales. El motor de recomendaciones usa
-reglas explícitas de carga, intensidad, recuperación y calidad. Ante un
-registro de enfermedad, dolor anormal o síntomas preocupantes propone
-descanso. Los umbrales, puntuaciones y recomendaciones son heurísticos.
+muestra puntuación con al menos dos señales. Los umbrales y puntuaciones son
+heurísticos.
 
 La proyección ejecuta las mismas recurrencias con sesiones y descansos
-futuros. Los escenarios genéricos tienen cargas de ejemplo elegidas en el
-simulador. El ajuste de CdA y Crr usa SciPy con límites, pérdida cuadrática o
+futuros. El ajuste de CdA y Crr usa SciPy con límites, pérdida cuadrática o
 robusta y archivos independientes para validar. Requiere potencia medida y
 variedad de velocidades. La validación de coeficientes mecánicos no estima
 la eficiencia metabólica personal.

@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from engine.performance import POWER_ZONES, zone_boundaries
 from engine.physics import MAX_DRAFTING_REDUCTION
-from engine.training import METHODS, QUALITY_SESSIONS
+from engine.training import METHODS
 
 from .models import (Activity, AnalysisVersion, Athlete, AthleteMetricsHistory, Bicycle,
                      BicycleConfiguration, PlannedWorkout, ProcessingJob, RecoveryRecord)
@@ -188,23 +188,11 @@ class PlanSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class RecommendationSerializer(serializers.Serializer):
-    short_sleep_hours = numeric(2, 10, required=False)
-    high_fatigue = numeric(4, 10, required=False)
-    hard_if = numeric(.65, 1.3, required=False)
-    hard_sessions = serializers.IntegerField(min_value=1, max_value=12, required=False)
-    streak_days = serializers.IntegerField(min_value=2, max_value=14, required=False)
-    known_days = serializers.IntegerField(min_value=3, max_value=7, required=False)
-    readiness_min = numeric(40, 95, required=False)
-    quality_focus = serializers.ChoiceField(list(QUALITY_SESSIONS), required=False)
-
-
 class SettingsSerializer(serializers.Serializer):
     load_method = serializers.ChoiceField(METHODS, required=False)
     ctl_days = numeric(2, 180, required=False)
     atl_days = numeric(2, 90, required=False)
     map_tiles = serializers.BooleanField(required=False)
-    recommendation_rules = RecommendationSerializer(required=False)
     geometry = GeometrySerializer(required=False)
     power_zone_edges = serializers.ListField(child=numeric(.1, 3), min_length=len(POWER_ZONES),
                                              max_length=len(POWER_ZONES), required=False)
@@ -228,15 +216,6 @@ class SettingsSerializer(serializers.Serializer):
             if set(weights) - set(DEFAULT_SETTINGS["readiness_weights"]) or not sum(weights.values()):
                 raise serializers.ValidationError({"readiness_weights": "Revisa los nombres y valores de los pesos."})
         return attrs
-
-
-class SimulationSerializer(serializers.Serializer):
-    start = serializers.DateField(required=False)
-    days = serializers.ChoiceField([3, 7, 14, 30, 42], default=14)
-    workouts = PlanSerializer(many=True, max_length=42, required=False)
-    scenarios = serializers.ListField(child=serializers.ChoiceField(
-        ["rest", "recovery", "endurance", "intense", "deload", "race", "custom"]), min_length=1, max_length=7,
-        required=False)
 
 
 def read_float(query, key, default=None):

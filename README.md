@@ -56,7 +56,7 @@ En **Zonas de entrenamiento** puedes ajustar los límites de potencia y pulso.
   y planificar sesiones. Las cargas de distinta escala permanecen independientes.
 - La calibración ajusta CdA y Crr con archivos de potenciómetro distintos para
   ajuste y validación. Puedes aplicar los parámetros resultantes a una
-  configuración. El simulador proyecta escenarios TSS en 3, 7, 14, 30 o 42 días.
+  configuración.
 - Los cálculos y el mapa básico funcionan localmente. Al habilitar las teselas
   de OpenStreetMap, el navegador solicita los recuadros geográficos visibles.
 

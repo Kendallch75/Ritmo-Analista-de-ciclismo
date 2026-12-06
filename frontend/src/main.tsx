@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, Bike, CalendarDays, ChevronRight, CircleGauge, FlaskConical, GitCompareArrows,
+import { Activity, Bike, CalendarDays, ChevronRight, CircleGauge,
   LayoutDashboard, Map, Menu, Mountain, Settings, SlidersHorizontal, Target, Upload, X } from 'lucide-react'
 import { ImportDialog } from './ui'
 import { ActivityDetail, ActivityList } from './activity'
 import { Climbs } from './climbs'
 import { Dashboard, Performance } from './dashboard'
-import { Calendar, Comparisons, Simulator, Training } from './training'
+import { Calendar, Training } from './training'
 import { Bicycles, Profile } from './settings'
 import './style.css'
 
@@ -15,7 +15,6 @@ const primary = [
   ['rutas', 'Análisis de rutas', Map], ['subidas', 'Subidas', Mountain],
   ['rendimiento', 'Rendimiento', CircleGauge], ['estado', 'Estado de forma', Target],
   ['entrenamiento', 'Entrenamiento', SlidersHorizontal], ['calendario', 'Calendario', CalendarDays],
-  ['simulador', 'Simulador', FlaskConical], ['comparaciones', 'Comparaciones', GitCompareArrows],
 ] as const
 const configuration = [['bicicletas', 'Bicicletas', Bike], ['configuracion', 'Configuración', Settings]] as const
 
@@ -47,8 +46,6 @@ function App() {
     case 'estado': content = <Dashboard revision={revision} fitness importing={() => setImporting(true)} />; break
     case 'entrenamiento': content = <Training revision={revision} changed={changed} />; break
     case 'calendario': content = <Calendar revision={revision} changed={changed} />; break
-    case 'simulador': content = <Simulator />; break
-    case 'comparaciones': content = <Comparisons revision={revision} />; break
     case 'bicicletas': content = <Bicycles revision={revision} changed={changed} />; break
     case 'configuracion': content = <Profile revision={revision} changed={changed} showZones={record === 'zonas'} />; break
     default: content = <Dashboard revision={revision} importing={() => setImporting(true)} />

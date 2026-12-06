@@ -180,7 +180,7 @@ def test_failed_fit_preserved_and_can_retry(client, storage):
     assert import_data(client, payload)["activity_id"] == entry["activity_id"]
 
 
-def test_climbs_reuse_existing_segments_and_compare(client, storage):
+def test_climbs_reuse_existing_segments(client, storage):
     ensure_defaults()
     first = import_data(client, sample_fit(length=320))["activity_id"]
     assert finish_job().state == "completed"
@@ -191,16 +191,15 @@ def test_climbs_reuse_existing_segments_and_compare(client, storage):
     b = client.get(f"/api/activities/{second}/climbs/").json()[0]
     assert a["category"] == "minor"
     assert a["length_m"] >= 500 and a["grade_pct"] >= 3
+    assert b["category"] == "minor"
     assert a["kcal"] == pytest.approx(before["metrics"]["kcal"])
     assert client.get("/api/climbs/").json()["count"] == 2
     assert a["id"] in [row["id"] for row in client.get("/api/climbs/?category=minor").json()["results"]]
-    results = client.get("/api/climbs/compare/", {"id": [a["id"], b["id"]]}).json()
-    assert [row["length_m"] for row in results] == [a["length_m"], b["length_m"]]
     assert client.get(f"/api/activities/{first}/metrics/").json() == before
     assert AnalysisVersion.objects.count() == 2
 
 
-def test_browser_csrf_and_training_scenarios(storage):
+def test_browser_csrf(storage):
     ensure_defaults()
     client = Client(enforce_csrf_checks=True)
     url = "/api/settings/"
@@ -211,10 +210,6 @@ def test_browser_csrf_and_training_scenarios(storage):
                         HTTP_ORIGIN="http://other.invalid").status_code == 403
     assert client.patch(url, {"map_tiles": False}, content_type="application/json", HTTP_X_CSRFTOKEN=token,
                         HTTP_ORIGIN="http://127.0.0.1:5173").status_code == 200
-    data = client.post("/api/training/simulation/", {"days": 7, "scenarios": ["rest", "intense"]},
-                       content_type="application/json", HTTP_X_CSRFTOKEN=token).json()
-    assert data["scenarios"]["rest"][-1]["ctl"] == 0
-    assert data["scenarios"]["intense"][-1]["atl"] > 0
     assert client.get("/api/training/dashboard/").status_code == 200
 
 
@@ -225,21 +220,6 @@ def test_initialize_is_idempotent(client, storage):
     assert len(client.get("/api/athletes/metrics/").json()) == 1
 
 
-def test_period_comparison_uses_real_sessions(client, storage, fit_bytes):
-    ensure_defaults()
-    entry = import_data(client, fit_bytes)
-    assert finish_job().state == "completed"
-    activity = Activity.objects.get(pk=entry["activity_id"])
-    stamp = timezone.localdate(activity.started_at).isoformat()
-    comparison = client.get("/api/activities/compare-periods/", {
-        "a_start": stamp, "a_end": stamp, "b_start": "2026-01-01", "b_end": "2026-01-01",
-    }).json()
-    assert comparison[0]["sessions"] == 1
-    assert comparison[0]["estimated_5"] is not None
-    assert comparison[1]["sessions"] == 0
-    assert comparison[1]["work_kj"] is None
-
-
 def test_calendar_and_recovery_inputs(client, storage):
     ensure_defaults()
     today = timezone.localdate()
@@ -247,7 +227,7 @@ def test_calendar_and_recovery_inputs(client, storage):
     day = today.isoformat()
     response = client.post("/api/training/recovery/", {"day": day, "illness": True}, content_type="application/json")
     assert response.status_code == 201
-    assert client.get("/api/training/recommendations/").json()["title"] == "Descanso"
+    assert client.get("/api/training/readiness/").status_code == 200
     payload = {"day": last.isoformat(), "title": "Rodaje", "kind": "workout", "duration_s": 3600, "intensity": 0.75}
     plan = client.post("/api/training/calendar/", payload, content_type="application/json").json()
     assert plan["load"] == pytest.approx(56.25)
